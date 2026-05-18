@@ -11,6 +11,9 @@ import { getConversations, createConversation, saveMessage, getMessages, updateC
 // DocumentCard component - Claude.ai style attachment card
 function DocumentCard({ msg, apiUrl }) {
   const [showPreview, setShowPreview] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState(null);
   const downloadUrl = `${apiUrl}${msg.downloadUrl}`;
 
   const docTypeNames = {
@@ -21,11 +24,39 @@ function DocumentCard({ msg, apiUrl }) {
   };
   const docName = docTypeNames[msg.documentType] || 'Document';
 
+  // Load and convert DOCX to HTML when preview opens
+  const handleOpenPreview = async () => {
+    setShowPreview(true);
+    setPreviewLoading(true);
+    setPreviewError(null);
+
+    try {
+      // Fetch the DOCX file
+      const response = await fetch(downloadUrl);
+      if (!response.ok) throw new Error('Failed to fetch document');
+
+      const arrayBuffer = await response.arrayBuffer();
+
+      // Dynamically import mammoth
+      const mammoth = await import('mammoth');
+
+      // Convert DOCX to HTML
+      const result = await mammoth.convertToHtml({ arrayBuffer });
+
+      setPreviewHtml(result.value);
+      setPreviewLoading(false);
+    } catch (error) {
+      console.error('Preview error:', error);
+      setPreviewError(error.message || 'Eroare la incarcarea preview-ului');
+      setPreviewLoading(false);
+    }
+  };
+
   return (
     <>
       {/* Attachment Card */}
       <div
-        onClick={() => setShowPreview(true)}
+        onClick={handleOpenPreview}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -173,24 +204,82 @@ function DocumentCard({ msg, apiUrl }) {
                 flex: 1,
                 overflow: 'auto',
                 padding: '20px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
                 minHeight: '300px',
+                background: '#ffffff',
               }}
             >
-              <div style={{
-                textAlign: 'center',
-                color: '#6b7280',
-              }}>
-                <div style={{ fontSize: '48px', marginBottom: '12px' }}>📄</div>
-                <div style={{ fontSize: '14px', fontWeight: 500, marginBottom: '4px' }}>
-                  Preview indisponibil
+              {previewLoading && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: '100%',
+                  color: '#9ca3af',
+                }}>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '14px', marginBottom: '12px' }}>
+                      Se incarca preview...
+                    </div>
+                    <div style={{
+                      fontSize: '14px',
+                      animation: 'pulse-dots 1.4s infinite',
+                      letterSpacing: '2px',
+                      fontWeight: 'bold',
+                      color: '#2563eb'
+                    }}>
+                      ●●●
+                    </div>
+                  </div>
                 </div>
-                <div style={{ fontSize: '13px', color: '#9ca3af' }}>
-                  Fișierele DOCX nu pot fi previzualizate online. Descarcă documentul pentru a-l vizualiza.
+              )}
+
+              {previewError && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: '100%',
+                  color: '#991b1b',
+                }}>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '14px', marginBottom: '8px' }}>
+                      ❌ Eroare la incarcarea preview-ului
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#b91c1c', marginTop: '8px' }}>
+                      {previewError}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {previewHtml && !previewLoading && (
+                <div
+                  style={{
+                    fontFamily: 'Arial, sans-serif',
+                    fontSize: '14px',
+                    lineHeight: '1.6',
+                    color: '#374151',
+                  }}
+                  dangerouslySetInnerHTML={{ __html: previewHtml }}
+                />
+              )}
+
+              {!previewLoading && !previewError && !previewHtml && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: '100%',
+                  color: '#6b7280',
+                }}>
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '12px' }}>📄</div>
+                    <div style={{ fontSize: '14px', fontWeight: 500, marginBottom: '4px' }}>
+                      Incarcare preview...
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Modal Footer */}
