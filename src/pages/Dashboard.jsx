@@ -249,6 +249,7 @@ export default function Dashboard() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullContent = '';
+      let isDocumentRequest = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -268,24 +269,42 @@ export default function Dashboard() {
 
               // Handle document generated event
               if (parsed.type === 'document_generated') {
-                setMessages((prev) => [...prev, {
-                  id: Date.now(),
-                  role: 'assistant',
-                  type: 'document',
-                  content: parsed.message || 'Documentul a fost generat cu succes.',
-                  documentType: parsed.documentType,
-                  downloadUrl: parsed.downloadUrl,
-                  filename: parsed.filename
-                }]);
+                isDocumentRequest = true;
+                // Replace the JSON message with document message
+                setMessages((prev) => {
+                  const updated = [...prev];
+                  // Remove the last message (contains JSON brut)
+                  updated.pop();
+                  // Add document message with download button
+                  updated.push({
+                    id: Date.now(),
+                    role: 'assistant',
+                    type: 'document',
+                    content: parsed.message || 'Documentul a fost generat cu succes.',
+                    documentType: parsed.documentType,
+                    downloadUrl: parsed.downloadUrl,
+                    filename: parsed.filename
+                  });
+                  return updated;
+                });
               }
               // Handle document error event
               else if (parsed.type === 'document_error') {
-                setMessages((prev) => [...prev, {
-                  id: Date.now(),
-                  role: 'assistant',
-                  type: 'error',
-                  content: parsed.error || 'Eroare la generarea documentului.'
-                }]);
+                isDocumentRequest = true;
+                // Replace the JSON message with error message
+                setMessages((prev) => {
+                  const updated = [...prev];
+                  // Remove the last message (contains JSON brut)
+                  updated.pop();
+                  // Add error message
+                  updated.push({
+                    id: Date.now(),
+                    role: 'assistant',
+                    type: 'error',
+                    content: parsed.error || 'Eroare la generarea documentului.'
+                  });
+                  return updated;
+                });
               }
               // Handle normal content
               else {
@@ -310,8 +329,8 @@ export default function Dashboard() {
         }
       }
 
-      // Save AI message to Supabase
-      if (currentConversationId) {
+      // Save AI message to Supabase (only if not document request)
+      if (currentConversationId && !isDocumentRequest) {
         await saveMessage(currentConversationId, 'assistant', fullContent);
       }
     } catch (error) {
