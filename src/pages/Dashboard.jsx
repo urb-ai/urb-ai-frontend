@@ -12,30 +12,33 @@ import { getConversations, createConversation, saveMessage, getMessages, updateC
 function MessageRenderer({ msg }) {
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
-  // Generating/loading message
-  if (msg.type === 'generating') {
+  // Thinking/analyzing message
+  if (msg.type === 'thinking') {
     return (
       <div style={{
         background: '#ffffff',
         border: '1px solid #e5e5e5',
         borderRadius: '8px',
         padding: '16px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
       }}>
-        <span style={{
-          color: '#2563eb',
-          fontSize: '16px',
-          animation: 'pulse-dots 1.4s infinite',
-          letterSpacing: '2px',
-          fontWeight: 'bold'
+        <p style={{ margin: '0 0 12px 0', color: '#1e293b', fontSize: '15px', lineHeight: 1.6 }}>
+          Se analizează cererea și se generează documentul...
+        </p>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
         }}>
-          ●●●
-        </span>
-        <span style={{ color: '#6b7280', fontSize: '15px' }}>
-          Se generează documentul...
-        </span>
+          <span style={{
+            color: '#2563eb',
+            fontSize: '14px',
+            animation: 'pulse-dots 1.4s infinite',
+            letterSpacing: '2px',
+            fontWeight: 'bold'
+          }}>
+            ●●●
+          </span>
+        </div>
       </div>
     );
   }
@@ -278,7 +281,7 @@ export default function Dashboard() {
       const decoder = new TextDecoder();
       let fullContent = '';
       let isDocumentRequest = false;
-      let isParsingJSON = false;
+      let hasThinkingMessage = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -299,14 +302,22 @@ export default function Dashboard() {
               // Handle document generated event
               if (parsed.type === 'document_generated') {
                 isDocumentRequest = true;
-                // Replace the generating message with document message
+                // Replace the thinking message with document message
                 setMessages((prev) => {
                   const updated = [...prev];
-                  // Remove the last message (contains generating indicator)
+                  // Remove the last message (contains thinking indicator or text)
                   updated.pop();
+                  // Add descriptive text if exists
+                  if (fullContent.trim()) {
+                    updated.push({
+                      id: Date.now(),
+                      role: 'assistant',
+                      content: fullContent,
+                    });
+                  }
                   // Add document message with download button
                   updated.push({
-                    id: Date.now(),
+                    id: Date.now() + 1,
                     role: 'assistant',
                     type: 'document',
                     content: parsed.message || 'Documentul a fost generat cu succes.',
@@ -320,12 +331,10 @@ export default function Dashboard() {
               // Handle document error event
               else if (parsed.type === 'document_error') {
                 isDocumentRequest = true;
-                // Replace the generating message with error message
+                // Replace the thinking message with error message
                 setMessages((prev) => {
                   const updated = [...prev];
-                  // Remove the last message (contains generating indicator)
                   updated.pop();
-                  // Add error message
                   updated.push({
                     id: Date.now(),
                     role: 'assistant',
@@ -338,28 +347,25 @@ export default function Dashboard() {
               // Handle normal content
               else {
                 const token = parsed.content || '';
-                const trimmedToken = token.trim();
+                fullContent += token;
 
-                // Detect if this looks like JSON (document request)
-                if (!isParsingJSON && trimmedToken.startsWith('{')) {
-                  isParsingJSON = true;
+                // Check if we've detected a document request
+                if (!isDocumentRequest && fullContent.includes('document_request')) {
                   isDocumentRequest = true;
-                  // Switch to generating message
+                  hasThinkingMessage = true;
+                  // Switch to thinking message
                   setMessages((prev) => {
                     const updated = [...prev];
                     updated[updated.length - 1] = {
                       id: aiMessage.id,
                       role: 'assistant',
-                      type: 'generating'
+                      type: 'thinking',
+                      content: fullContent.substring(0, fullContent.indexOf('document_request'))
                     };
                     return updated;
                   });
-                }
-
-                // Only accumulate content if not parsing JSON
-                if (!isParsingJSON) {
-                  fullContent += token;
-                  // Update the AI message in real-time
+                } else if (!isDocumentRequest) {
+                  // Normal streaming - update content as before
                   setMessages((prev) => {
                     const updated = [...prev];
                     updated[updated.length - 1] = {
