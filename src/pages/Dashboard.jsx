@@ -281,13 +281,20 @@ export default function Dashboard() {
       const decoder = new TextDecoder();
       let fullContent = '';
       let isDocumentRequest = false;
-      let hasThinkingMessage = false;
+      let isDocumentStreaming = false;
+      let thinkingShown = false;
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
+
+        // Check if chunk contains document_request pattern (aggressive check)
+        if (!isDocumentStreaming && (chunk.includes('{ "type": "document_request') || chunk.includes('{"type":"document_request'))) {
+          isDocumentStreaming = true;
+        }
+
         const lines = chunk.split('\n');
 
         for (const line of lines) {
@@ -305,19 +312,10 @@ export default function Dashboard() {
                 // Replace the thinking message with document message
                 setMessages((prev) => {
                   const updated = [...prev];
-                  // Remove the last message (contains thinking indicator or text)
                   updated.pop();
-                  // Add descriptive text if exists
-                  if (fullContent.trim()) {
-                    updated.push({
-                      id: Date.now(),
-                      role: 'assistant',
-                      content: fullContent,
-                    });
-                  }
                   // Add document message with download button
                   updated.push({
-                    id: Date.now() + 1,
+                    id: Date.now(),
                     role: 'assistant',
                     type: 'document',
                     content: parsed.message || 'Documentul a fost generat cu succes.',
@@ -349,23 +347,26 @@ export default function Dashboard() {
                 const token = parsed.content || '';
                 fullContent += token;
 
-                // Check if we've detected a document request
-                if (!isDocumentRequest && fullContent.includes('document_request')) {
-                  isDocumentRequest = true;
-                  hasThinkingMessage = true;
-                  // Switch to thinking message
+                // Check if fullContent contains document_request
+                if (!isDocumentStreaming && fullContent.includes('document_request')) {
+                  isDocumentStreaming = true;
+                }
+
+                // If we just detected document streaming, show thinking message
+                if (isDocumentStreaming && !thinkingShown) {
+                  thinkingShown = true;
                   setMessages((prev) => {
                     const updated = [...prev];
                     updated[updated.length - 1] = {
                       id: aiMessage.id,
                       role: 'assistant',
-                      type: 'thinking',
-                      content: fullContent.substring(0, fullContent.indexOf('document_request'))
+                      type: 'thinking'
                     };
                     return updated;
                   });
-                } else if (!isDocumentRequest) {
-                  // Normal streaming - update content as before
+                }
+                // Only update UI if NOT in document streaming mode
+                else if (!isDocumentStreaming) {
                   setMessages((prev) => {
                     const updated = [...prev];
                     updated[updated.length - 1] = {
@@ -376,6 +377,7 @@ export default function Dashboard() {
                     return updated;
                   });
                 }
+                // If isDocumentStreaming is true, we DON'T update UI - keep the thinking message
               }
             } catch (e) {
               // Ignore parse errors
