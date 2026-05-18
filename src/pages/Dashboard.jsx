@@ -12,6 +12,34 @@ import { getConversations, createConversation, saveMessage, getMessages, updateC
 function MessageRenderer({ msg }) {
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
+  // Generating/loading message
+  if (msg.type === 'generating') {
+    return (
+      <div style={{
+        background: '#ffffff',
+        border: '1px solid #e5e5e5',
+        borderRadius: '8px',
+        padding: '16px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '12px',
+      }}>
+        <span style={{
+          color: '#2563eb',
+          fontSize: '16px',
+          animation: 'pulse-dots 1.4s infinite',
+          letterSpacing: '2px',
+          fontWeight: 'bold'
+        }}>
+          ●●●
+        </span>
+        <span style={{ color: '#6b7280', fontSize: '15px' }}>
+          Se generează documentul...
+        </span>
+      </div>
+    );
+  }
+
   // Document message with download button
   if (msg.type === 'document') {
     const downloadUrl = `${API_URL}${msg.downloadUrl}`;
@@ -250,6 +278,7 @@ export default function Dashboard() {
       const decoder = new TextDecoder();
       let fullContent = '';
       let isDocumentRequest = false;
+      let isParsingJSON = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -270,10 +299,10 @@ export default function Dashboard() {
               // Handle document generated event
               if (parsed.type === 'document_generated') {
                 isDocumentRequest = true;
-                // Replace the JSON message with document message
+                // Replace the generating message with document message
                 setMessages((prev) => {
                   const updated = [...prev];
-                  // Remove the last message (contains JSON brut)
+                  // Remove the last message (contains generating indicator)
                   updated.pop();
                   // Add document message with download button
                   updated.push({
@@ -291,10 +320,10 @@ export default function Dashboard() {
               // Handle document error event
               else if (parsed.type === 'document_error') {
                 isDocumentRequest = true;
-                // Replace the JSON message with error message
+                // Replace the generating message with error message
                 setMessages((prev) => {
                   const updated = [...prev];
-                  // Remove the last message (contains JSON brut)
+                  // Remove the last message (contains generating indicator)
                   updated.pop();
                   // Add error message
                   updated.push({
@@ -309,18 +338,38 @@ export default function Dashboard() {
               // Handle normal content
               else {
                 const token = parsed.content || '';
-                fullContent += token;
+                const trimmedToken = token.trim();
 
-                // Update the AI message in real-time
-                setMessages((prev) => {
-                  const updated = [...prev];
-                  updated[updated.length - 1] = {
-                    id: aiMessage.id,
-                    role: 'assistant',
-                    content: fullContent,
-                  };
-                  return updated;
-                });
+                // Detect if this looks like JSON (document request)
+                if (!isParsingJSON && trimmedToken.startsWith('{')) {
+                  isParsingJSON = true;
+                  isDocumentRequest = true;
+                  // Switch to generating message
+                  setMessages((prev) => {
+                    const updated = [...prev];
+                    updated[updated.length - 1] = {
+                      id: aiMessage.id,
+                      role: 'assistant',
+                      type: 'generating'
+                    };
+                    return updated;
+                  });
+                }
+
+                // Only accumulate content if not parsing JSON
+                if (!isParsingJSON) {
+                  fullContent += token;
+                  // Update the AI message in real-time
+                  setMessages((prev) => {
+                    const updated = [...prev];
+                    updated[updated.length - 1] = {
+                      id: aiMessage.id,
+                      role: 'assistant',
+                      content: fullContent,
+                    };
+                    return updated;
+                  });
+                }
               }
             } catch (e) {
               // Ignore parse errors
@@ -360,6 +409,14 @@ export default function Dashboard() {
           to {
             opacity: 1;
             transform: translateY(0);
+          }
+        }
+        @keyframes pulse-dots {
+          0%, 100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.4;
           }
         }
         .message-enter {
