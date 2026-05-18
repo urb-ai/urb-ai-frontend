@@ -94,7 +94,31 @@ export async function getMessages(conversationId) {
       .order('created_at', { ascending: true });
 
     if (error) throw error;
-    return data || [];
+
+    // Parse document messages from JSON back to objects
+    const messages = (data || []).map(msg => {
+      if (msg.content && msg.content.startsWith('{"type":"document"')) {
+        try {
+          const parsed = JSON.parse(msg.content);
+          if (parsed.type === 'document') {
+            return {
+              ...msg,
+              type: 'document',
+              content: parsed.message,
+              documentType: parsed.documentType,
+              downloadUrl: parsed.downloadUrl,
+              filename: parsed.filename
+            };
+          }
+        } catch (e) {
+          // If parse fails, return as-is
+          return msg;
+        }
+      }
+      return msg;
+    });
+
+    return messages;
   } catch (error) {
     console.error('[Conversation Service] Error fetching messages:', error.message);
     return [];
@@ -102,16 +126,29 @@ export async function getMessages(conversationId) {
 }
 
 // Save message to conversation
-export async function saveMessage(conversationId, role, content) {
+export async function saveMessage(conversationId, role, content, metadata = null) {
   try {
     const supabase = getSupabase();
+
+    // If metadata exists, save as document type with metadata
+    let messageContent = content;
+    if (metadata) {
+      messageContent = JSON.stringify({
+        type: 'document',
+        message: content,
+        documentType: metadata.documentType,
+        downloadUrl: metadata.downloadUrl,
+        filename: metadata.filename
+      });
+    }
+
     const { data, error } = await supabase
       .from('messages')
       .insert([
         {
           conversation_id: conversationId,
           role: role,
-          content: content
+          content: messageContent
         }
       ])
       .select()

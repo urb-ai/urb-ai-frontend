@@ -493,10 +493,24 @@ export default function Dashboard() {
   // Load specific conversation
   const loadConversation = async (id) => {
     const msgs = await getMessages(id);
-    const formatted = msgs.map(m => ({
-      role: m.role,
-      content: m.content
-    }));
+    const formatted = msgs.map(m => {
+      // Preserve document message metadata
+      if (m.type === 'document') {
+        return {
+          role: m.role,
+          type: 'document',
+          content: m.content,
+          documentType: m.documentType,
+          downloadUrl: m.downloadUrl,
+          filename: m.filename
+        };
+      }
+      // Regular text message
+      return {
+        role: m.role,
+        content: m.content
+      };
+    });
     setMessages(formatted);
     setConversationId(id);
     setActiveConversation(id);
@@ -579,6 +593,7 @@ export default function Dashboard() {
       let isDocumentRequest = false;
       let isDocumentStreaming = false;
       let thinkingShown = false;
+      let lastDocumentMessage = null;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -605,6 +620,13 @@ export default function Dashboard() {
               // Handle document generated event
               if (parsed.type === 'document_generated') {
                 isDocumentRequest = true;
+                // Track the document message for saving
+                lastDocumentMessage = {
+                  content: parsed.message || 'Documentul a fost generat cu succes.',
+                  documentType: parsed.documentType,
+                  downloadUrl: parsed.downloadUrl,
+                  filename: parsed.filename
+                };
                 // Replace the thinking message with document message
                 setMessages((prev) => {
                   const updated = [...prev];
@@ -614,10 +636,10 @@ export default function Dashboard() {
                     id: Date.now(),
                     role: 'assistant',
                     type: 'document',
-                    content: parsed.message || 'Documentul a fost generat cu succes.',
-                    documentType: parsed.documentType,
-                    downloadUrl: parsed.downloadUrl,
-                    filename: parsed.filename
+                    content: lastDocumentMessage.content,
+                    documentType: lastDocumentMessage.documentType,
+                    downloadUrl: lastDocumentMessage.downloadUrl,
+                    filename: lastDocumentMessage.filename
                   });
                   return updated;
                 });
@@ -682,9 +704,17 @@ export default function Dashboard() {
         }
       }
 
-      // Save AI message to Supabase (only if not document request)
-      if (currentConversationId && !isDocumentRequest) {
-        await saveMessage(currentConversationId, 'assistant', fullContent);
+      // Save AI message to Supabase
+      if (currentConversationId) {
+        if (isDocumentRequest && lastDocumentMessage) {
+          await saveMessage(currentConversationId, 'assistant', lastDocumentMessage.content, {
+            documentType: lastDocumentMessage.documentType,
+            downloadUrl: lastDocumentMessage.downloadUrl,
+            filename: lastDocumentMessage.filename
+          });
+        } else if (!isDocumentRequest) {
+          await saveMessage(currentConversationId, 'assistant', fullContent);
+        }
       }
     } catch (error) {
       console.error('Stream error:', error);
