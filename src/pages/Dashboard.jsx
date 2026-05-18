@@ -8,6 +8,95 @@ import Layout from '../components/Layout';
 import { SaveIndicator } from '../components/SaveIndicator';
 import { getConversations, createConversation, saveMessage, getMessages, updateConversationTitle, generateTitleFromMessage } from '../services/conversationService';
 
+// MessageRenderer component - handles both text and document messages
+function MessageRenderer({ msg }) {
+  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+
+  // Document message with download button
+  if (msg.type === 'document') {
+    const downloadUrl = `${API_URL}${msg.downloadUrl}`;
+    const docTypeNames = {
+      lei_350: 'Analiza Legii 350',
+      memoriu_puz: 'Memoriu Tehnic PUZ',
+      rlu: 'Regulament Local de Urbanism',
+      aviz: 'Aviz de Oportunitate'
+    };
+    const docName = docTypeNames[msg.documentType] || 'Document';
+
+    return (
+      <div style={{
+        background: '#f0f7ff',
+        border: '1px solid #2563eb',
+        borderRadius: '8px',
+        padding: '16px',
+        marginBottom: '12px',
+      }}>
+        <p style={{ marginBottom: '12px', color: '#1e293b', fontSize: '15px', lineHeight: 1.6 }}>
+          {msg.content}
+        </p>
+        <a
+          href={downloadUrl}
+          download={msg.filename}
+          style={{
+            display: 'inline-block',
+            background: '#2563eb',
+            color: 'white',
+            padding: '10px 16px',
+            borderRadius: '6px',
+            textDecoration: 'none',
+            fontWeight: 600,
+            fontSize: '14px',
+            fontFamily: '"DM Sans", system-ui, sans-serif',
+            border: 'none',
+            cursor: 'pointer',
+            transition: 'background 0.2s',
+          }}
+          onMouseEnter={(e) => e.target.style.background = '#1d4ed8'}
+          onMouseLeave={(e) => e.target.style.background = '#2563eb'}
+        >
+          📥 Descarcă {docName}
+        </a>
+      </div>
+    );
+  }
+
+  // Error message
+  if (msg.type === 'error') {
+    return (
+      <div style={{
+        background: '#fee2e2',
+        border: '1px solid #fecaca',
+        borderRadius: '8px',
+        padding: '12px 16px',
+        color: '#991b1b',
+        fontSize: '14px',
+      }}>
+        {msg.content}
+      </div>
+    );
+  }
+
+  // Normal text message with ReactMarkdown
+  return (
+    <ReactMarkdown
+      components={{
+        h2: ({children}) => <h2 style={{fontSize: '1.3rem', fontWeight: 600, marginTop: '1.2rem', marginBottom: '0.6rem', color: '#1e293b'}}>{children}</h2>,
+        h3: ({children}) => <h3 style={{fontSize: '1.1rem', fontWeight: 600, marginTop: '1rem', marginBottom: '0.4rem', color: '#2563eb'}}>{children}</h3>,
+        p: ({children}) => <p style={{marginBottom: '0.8rem', lineHeight: 1.8, color: '#374151'}}>{children}</p>,
+        ul: ({children}) => <ul style={{paddingLeft: '1.5rem', marginBottom: '0.8rem'}}>{children}</ul>,
+        ol: ({children}) => <ol style={{paddingLeft: '1.5rem', marginBottom: '0.8rem'}}>{children}</ol>,
+        li: ({children}) => <li style={{marginBottom: '0.4rem', lineHeight: 1.7}}>{children}</li>,
+        strong: ({children}) => <strong style={{fontWeight: 600, color: '#1e293b'}}>{children}</strong>,
+        blockquote: ({children}) => <blockquote style={{borderLeft: '3px solid #2563eb', paddingLeft: '1rem', margin: '0.8rem 0', color: '#6b7280', fontStyle: 'italic'}}>{children}</blockquote>,
+        code: ({children}) => <code style={{background: '#f1f5f9', padding: '0.15rem 0.4rem', borderRadius: '4px', fontSize: '0.9em', fontFamily: 'monospace'}}>{children}</code>,
+        hr: () => <hr style={{border: 'none', borderTop: '1px solid #e2e8f0', margin: '1rem 0'}} />
+      }}
+    >
+      {msg.content}
+    </ReactMarkdown>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
@@ -177,19 +266,43 @@ export default function Dashboard() {
               const parsed = JSON.parse(data);
               if (parsed.done) break;
 
-              const token = parsed.content || '';
-              fullContent += token;
-
-              // Update the AI message in real-time
-              setMessages((prev) => {
-                const updated = [...prev];
-                updated[updated.length - 1] = {
-                  id: aiMessage.id,
+              // Handle document generated event
+              if (parsed.type === 'document_generated') {
+                setMessages((prev) => [...prev, {
+                  id: Date.now(),
                   role: 'assistant',
-                  content: fullContent,
-                };
-                return updated;
-              });
+                  type: 'document',
+                  content: parsed.message || 'Documentul a fost generat cu succes.',
+                  documentType: parsed.documentType,
+                  downloadUrl: parsed.downloadUrl,
+                  filename: parsed.filename
+                }]);
+              }
+              // Handle document error event
+              else if (parsed.type === 'document_error') {
+                setMessages((prev) => [...prev, {
+                  id: Date.now(),
+                  role: 'assistant',
+                  type: 'error',
+                  content: parsed.error || 'Eroare la generarea documentului.'
+                }]);
+              }
+              // Handle normal content
+              else {
+                const token = parsed.content || '';
+                fullContent += token;
+
+                // Update the AI message in real-time
+                setMessages((prev) => {
+                  const updated = [...prev];
+                  updated[updated.length - 1] = {
+                    id: aiMessage.id,
+                    role: 'assistant',
+                    content: fullContent,
+                  };
+                  return updated;
+                });
+              }
             } catch (e) {
               // Ignore parse errors
             }
@@ -433,20 +546,7 @@ export default function Dashboard() {
                       }}
                     >
                       {msg.role === 'assistant' ? (
-                        <ReactMarkdown
-                          components={{
-                            h2: ({children}) => <h2 style={{fontSize: '1.3rem', fontWeight: 600, marginTop: '1.2rem', marginBottom: '0.6rem', color: '#1e293b'}}>{children}</h2>,
-                            h3: ({children}) => <h3 style={{fontSize: '1.1rem', fontWeight: 600, marginTop: '1rem', marginBottom: '0.4rem', color: '#2563eb'}}>{children}</h3>,
-                            p: ({children}) => <p style={{marginBottom: '0.8rem', lineHeight: 1.8, color: '#374151'}}>{children}</p>,
-                            ul: ({children}) => <ul style={{paddingLeft: '1.5rem', marginBottom: '0.8rem'}}>{children}</ul>,
-                            ol: ({children}) => <ol style={{paddingLeft: '1.5rem', marginBottom: '0.8rem'}}>{children}</ol>,
-                            li: ({children}) => <li style={{marginBottom: '0.4rem', lineHeight: 1.7}}>{children}</li>,
-                            strong: ({children}) => <strong style={{fontWeight: 600, color: '#1e293b'}}>{children}</strong>,
-                            blockquote: ({children}) => <blockquote style={{borderLeft: '3px solid #2563eb', paddingLeft: '1rem', margin: '0.8rem 0', color: '#6b7280', fontStyle: 'italic'}}>{children}</blockquote>,
-                            code: ({children}) => <code style={{background: '#f1f5f9', padding: '0.15rem 0.4rem', borderRadius: '4px', fontSize: '0.9em', fontFamily: 'monospace'}}>{children}</code>,
-                            hr: () => <hr style={{border: 'none', borderTop: '1px solid #e2e8f0', margin: '1rem 0'}} />
-                          }}
-                        >{msg.content}</ReactMarkdown>
+                        <MessageRenderer msg={msg} />
                       ) : (
                         msg.content
                       )}
