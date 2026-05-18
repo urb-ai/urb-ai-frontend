@@ -14,7 +14,9 @@ function DocumentCard({ msg, apiUrl }) {
   const [previewHtml, setPreviewHtml] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState(null);
-  const downloadUrl = `${apiUrl}${msg.downloadUrl}`;
+  const downloadUrl = msg.downloadUrl.startsWith('http')
+    ? msg.downloadUrl
+    : `${apiUrl}${msg.downloadUrl}`;
 
   const docTypeNames = {
     lei_350: 'Analiza Legii 350',
