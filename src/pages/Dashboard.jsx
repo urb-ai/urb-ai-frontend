@@ -8,6 +8,254 @@ import Layout from '../components/Layout';
 import { SaveIndicator } from '../components/SaveIndicator';
 import { getConversations, createConversation, saveMessage, getMessages, updateConversationTitle, generateTitleFromMessage } from '../services/conversationService';
 
+// DocumentCard component - Claude.ai style attachment card
+function DocumentCard({ msg, apiUrl }) {
+  const [showPreview, setShowPreview] = useState(false);
+  const downloadUrl = `${apiUrl}${msg.downloadUrl}`;
+
+  const docTypeNames = {
+    lei_350: 'Analiza Legii 350',
+    memoriu_puz: 'Memoriu Tehnic PUZ',
+    rlu: 'Regulament Local de Urbanism',
+    aviz: 'Aviz de Oportunitate'
+  };
+  const docName = docTypeNames[msg.documentType] || 'Document';
+
+  return (
+    <>
+      {/* Attachment Card */}
+      <div
+        onClick={() => setShowPreview(true)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          border: '1px solid #e5e5e5',
+          borderRadius: '8px',
+          padding: '12px',
+          background: '#ffffff',
+          cursor: 'pointer',
+          transition: 'all 0.2s',
+          marginBottom: '12px',
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = '#f9fafb';
+          e.currentTarget.style.borderColor = '#d1d5db';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = '#ffffff';
+          e.currentTarget.style.borderColor = '#e5e5e5';
+        }}
+      >
+        {/* Document Icon */}
+        <div style={{ fontSize: '24px', color: '#6b7280' }}>📄</div>
+
+        {/* Document Info */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{
+            fontSize: '14px',
+            fontWeight: 500,
+            color: '#1f2937',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }}>
+            {msg.filename}
+          </div>
+          <div style={{
+            fontSize: '12px',
+            color: '#9ca3af',
+            marginTop: '2px'
+          }}>
+            Document · DOCX
+          </div>
+        </div>
+
+        {/* Download Button */}
+        <a
+          href={downloadUrl}
+          download={msg.filename}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            padding: '8px 16px',
+            borderRadius: '6px',
+            border: '1px solid #d1d5db',
+            background: '#ffffff',
+            color: '#374151',
+            textDecoration: 'none',
+            fontSize: '13px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'all 0.2s',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.borderColor = '#9ca3af';
+            e.currentTarget.style.background = '#f3f4f6';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.borderColor = '#d1d5db';
+            e.currentTarget.style.background = '#ffffff';
+          }}
+        >
+          Descarcă
+        </a>
+      </div>
+
+      {/* Preview Modal */}
+      {showPreview && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+          }}
+          onClick={() => setShowPreview(false)}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: '12px',
+              boxShadow: '0 20px 25px rgba(0, 0, 0, 0.15)',
+              width: '90%',
+              maxWidth: '600px',
+              maxHeight: '80vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px 20px',
+                borderBottom: '1px solid #e5e5e5',
+              }}
+            >
+              <div style={{ fontSize: '15px', fontWeight: 600, color: '#1f2937' }}>
+                {docName}
+              </div>
+              <button
+                onClick={() => setShowPreview(false)}
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '20px',
+                  color: '#9ca3af',
+                  transition: 'background 0.2s',
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.background = '#f3f4f6'}
+                onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div
+              style={{
+                flex: 1,
+                overflow: 'auto',
+                padding: '20px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '300px',
+              }}
+            >
+              <div style={{
+                textAlign: 'center',
+                color: '#6b7280',
+              }}>
+                <div style={{ fontSize: '48px', marginBottom: '12px' }}>📄</div>
+                <div style={{ fontSize: '14px', fontWeight: 500, marginBottom: '4px' }}>
+                  Preview indisponibil
+                </div>
+                <div style={{ fontSize: '13px', color: '#9ca3af' }}>
+                  Fișierele DOCX nu pot fi previzualizate online. Descarcă documentul pentru a-l vizualiza.
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div
+              style={{
+                padding: '12px 20px',
+                borderTop: '1px solid #e5e5e5',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '8px',
+              }}
+            >
+              <button
+                onClick={() => setShowPreview(false)}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '6px',
+                  border: '1px solid #d1d5db',
+                  background: '#ffffff',
+                  color: '#374151',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = '#9ca3af';
+                  e.currentTarget.style.background = '#f3f4f6';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = '#d1d5db';
+                  e.currentTarget.style.background = '#ffffff';
+                }}
+              >
+                Inchide
+              </button>
+              <a
+                href={downloadUrl}
+                download={msg.filename}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'background 0.2s',
+                  display: 'inline-block',
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.background = '#1d4ed8'}
+                onMouseLeave={(e) => e.currentTarget.style.background = '#2563eb'}
+              >
+                Descarcă
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 // MessageRenderer component - handles both text and document messages
 function MessageRenderer({ msg }) {
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
@@ -43,52 +291,9 @@ function MessageRenderer({ msg }) {
     );
   }
 
-  // Document message with download button
+  // Document message - Claude.ai style attachment card
   if (msg.type === 'document') {
-    const downloadUrl = `${API_URL}${msg.downloadUrl}`;
-    const docTypeNames = {
-      lei_350: 'Analiza Legii 350',
-      memoriu_puz: 'Memoriu Tehnic PUZ',
-      rlu: 'Regulament Local de Urbanism',
-      aviz: 'Aviz de Oportunitate'
-    };
-    const docName = docTypeNames[msg.documentType] || 'Document';
-
-    return (
-      <div style={{
-        background: '#f0f7ff',
-        border: '1px solid #2563eb',
-        borderRadius: '8px',
-        padding: '16px',
-        marginBottom: '12px',
-      }}>
-        <p style={{ marginBottom: '12px', color: '#1e293b', fontSize: '15px', lineHeight: 1.6 }}>
-          {msg.content}
-        </p>
-        <a
-          href={downloadUrl}
-          download={msg.filename}
-          style={{
-            display: 'inline-block',
-            background: '#2563eb',
-            color: 'white',
-            padding: '10px 16px',
-            borderRadius: '6px',
-            textDecoration: 'none',
-            fontWeight: 600,
-            fontSize: '14px',
-            fontFamily: '"DM Sans", system-ui, sans-serif',
-            border: 'none',
-            cursor: 'pointer',
-            transition: 'background 0.2s',
-          }}
-          onMouseEnter={(e) => e.target.style.background = '#1d4ed8'}
-          onMouseLeave={(e) => e.target.style.background = '#2563eb'}
-        >
-          📥 Descarcă {docName}
-        </a>
-      </div>
-    );
+    return <DocumentCard msg={msg} apiUrl={API_URL} />;
   }
 
   // Error message
