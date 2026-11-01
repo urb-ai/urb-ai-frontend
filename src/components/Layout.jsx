@@ -428,7 +428,11 @@ export default function Layout({ children, onLoadConversation, onNewChat }) {
                     {items.map((conv) => (
                       <div key={conv.id} style={{ position: 'relative', marginBottom: '2px' }}>
                         <button
-                          onClick={() => onLoadConversation?.(conv.id)}
+                          onClick={() => {
+                            // On Dashboard load directly; elsewhere go to Dashboard and let it load
+                            if (onLoadConversation) onLoadConversation(conv.id);
+                            else navigate('/app', { state: { conversationId: conv.id } });
+                          }}
                           onContextMenu={(e) => {
                             e.preventDefault();
                             setConversationMenuOpen(conv.id);

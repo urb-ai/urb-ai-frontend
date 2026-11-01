@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import { useAuthStore } from '../stores/authStore';
 import { useConversationStore } from '../stores/conversationStore';
@@ -427,6 +427,7 @@ function MessageRenderer({ msg }) {
 export default function Dashboard() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const { proiecte, deleteProiect, loading, error } = useProiecte();
   const [searchTerm, setSearchTerm] = useState('');
   const [menuOpen, setMenuOpen] = useState(null);
@@ -515,6 +516,15 @@ export default function Dashboard() {
     setConversationId(id);
     setActiveConversation(id);
   };
+
+  // Load conversation requested from sidebar on another page
+  useEffect(() => {
+    const requestedId = location.state?.conversationId;
+    if (!requestedId) return;
+    loadConversation(requestedId);
+    // Clear state so refresh/back doesn't reload it
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.state]);
 
   // Start new conversation
   const handleNewChat = () => {
