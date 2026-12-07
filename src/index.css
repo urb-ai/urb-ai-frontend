@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..146,100..900;1,9..146,100..900&family=Instrument+Serif:ital@0;1&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..146,100..900;1,9..146,100..900&family=Instrument+Serif:ital@0;1&family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -228,4 +228,129 @@ a {
 
 a:hover {
   color: #b07a2f;
+}
+
+/* ---- Chat AI response typography (Claude-style) ---- */
+.chat-markdown {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: #1f1e1d;
+  word-wrap: break-word;
+}
+.chat-markdown h1,
+.chat-markdown h2,
+.chat-markdown h3,
+.chat-markdown h4 {
+  font-family: 'Source Serif 4', Georgia, serif;
+  font-weight: 600;
+  color: #1f1e1d;
+  margin-top: 1.4em;
+  margin-bottom: 0.5em;
+  line-height: 1.3;
+}
+.chat-markdown h2 { font-size: 1.25rem; }
+.chat-markdown h3 { font-size: 1.1rem; }
+.chat-markdown h1 { font-size: 1.4rem; }
+.chat-markdown h4 { font-size: 1rem; }
+.chat-markdown p {
+  margin: 0 0 0.9em 0;
+}
+.chat-markdown p:last-child {
+  margin-bottom: 0;
+}
+.chat-markdown ul,
+.chat-markdown ol {
+  padding-left: 1.4em;
+  margin: 0 0 0.9em 0;
+}
+.chat-markdown li {
+  margin-bottom: 0.35em;
+}
+.chat-markdown li:last-child {
+  margin-bottom: 0;
+}
+.chat-markdown strong {
+  font-weight: 600;
+  color: #1f1e1d;
+}
+.chat-markdown em {
+  font-style: italic;
+  color: #1f1e1d;
+}
+.chat-markdown a {
+  color: #c96442;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.chat-markdown hr {
+  border: none;
+  border-top: 1px solid #e8e6df;
+  margin: 1.2em 0;
+}
+.chat-markdown code {
+  font-family: 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.88em;
+  background: #f0eee6;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  color: #1f1e1d;
+}
+.chat-markdown pre {
+  background: #f0eee6;
+  border: 1px solid #e8e6df;
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  margin: 0 0 0.9em 0;
+}
+.chat-markdown pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+.chat-markdown blockquote {
+  border-left: 3px solid #e3e1d9;
+  padding-left: 1em;
+  margin: 0.9em 0;
+  color: #57544d;
+  font-style: italic;
+}
+.chat-markdown-table-wrap {
+  overflow-x: auto;
+  margin: 0 0 0.9em 0;
+  -webkit-overflow-scrolling: touch;
+}
+.chat-markdown table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 14.5px;
+  color: #1f1e1d;
+}
+.chat-markdown th,
+.chat-markdown td {
+  border: 1px solid #e3e1d9;
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.chat-markdown thead th {
+  background: #f5f4ee;
+  font-weight: 600;
+}
+.chat-markdown tbody tr:nth-child(even) td {
+  background: #faf9f5;
+}
+
+/* ---- Chat textarea scrollbar (quiet) ---- */
+.chat-textarea::-webkit-scrollbar {
+  width: 6px;
+}
+.chat-textarea::-webkit-scrollbar-thumb {
+  background: #d7d4c9;
+  border-radius: 4px;
+}
+.chat-textarea::-webkit-scrollbar-track {
+  background: transparent;
 }

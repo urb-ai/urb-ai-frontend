@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useAuthStore } from '../stores/authStore';
 import { useConversationStore } from '../stores/conversationStore';
 import { useProiecte } from '../hooks/useProiecte';
@@ -8,6 +9,194 @@ import Layout from '../components/Layout';
 import { SaveIndicator } from '../components/SaveIndicator';
 import { getConversations, createConversation, saveMessage, getMessages, updateConversationTitle, generateTitleFromMessage } from '../services/conversationService';
 import { getAccessToken } from '../api/client';
+
+// ChatBar — Claude-style chat input (shared by empty-state + fixed-bottom).
+function ChatBar({ message, setMessage, onSubmit, loadingChat, variant }) {
+  const textareaRef = useRef(null);
+
+  // Auto-grow 1 → ~8 rows (then scroll).
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const maxHeight = 8 * 24; // ~24px per row at 16px / line-height 1.5
+    const next = Math.min(el.scrollHeight, maxHeight);
+    el.style.height = `${next}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [message]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      onSubmit(e);
+    }
+  };
+
+  const hasText = Boolean(message.trim());
+  const sendBg = hasText ? '#c96442' : '#e3e1d9';
+  const sendColor = hasText ? '#ffffff' : '#8a877e';
+
+  const card = (
+    <div style={{
+      background: '#ffffff',
+      border: '1px solid #e3e1d9',
+      borderRadius: '20px',
+      padding: '14px 16px',
+      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '10px',
+      transition: 'box-shadow 0.2s',
+    }}>
+      <textarea
+        ref={textareaRef}
+        className="chat-textarea"
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="Întreabă orice despre urbanism..."
+        rows={1}
+        style={{
+          background: 'transparent',
+          border: 'none',
+          fontFamily: '"DM Sans", system-ui, sans-serif',
+          fontSize: '16px',
+          color: '#1f1e1d',
+          lineHeight: '1.5',
+          resize: 'none',
+          minHeight: '24px',
+          outline: 'none',
+          padding: 0,
+          boxSizing: 'border-box',
+          width: '100%',
+        }}
+      />
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}>
+        <button
+          type="button"
+          aria-label="Opțiuni"
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '50%',
+            background: 'transparent',
+            border: '1px solid #e3e1d9',
+            color: '#57544d',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.2s, color 0.2s',
+            flexShrink: 0,
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = '#f5f4ee'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </button>
+        <button
+          type="submit"
+          aria-label="Trimite"
+          disabled={!hasText || loadingChat}
+          style={{
+            width: '32px',
+            height: '32px',
+            borderRadius: '8px',
+            background: sendBg,
+            border: 'none',
+            color: sendColor,
+            cursor: hasText && !loadingChat ? 'pointer' : 'default',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.2s',
+            flexShrink: 0,
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5" />
+            <polyline points="5 12 12 5 19 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+
+  const disclaimer = (
+    <p style={{
+      textAlign: 'center',
+      fontSize: '11.5px',
+      color: '#8a877e',
+      fontFamily: '"DM Sans", system-ui, sans-serif',
+      margin: '8px 0 0 0',
+    }}>
+      UrbAI poate greși. Verificați informațiile importante.
+    </p>
+  );
+
+  if (variant === 'fixed') {
+    return (
+      <div style={{
+        position: 'fixed',
+        bottom: 0,
+        left: '260px',
+        right: 0,
+        width: 'auto',
+        background: 'linear-gradient(to bottom, rgba(250,249,245,0) 0%, rgba(250,249,245,0.9) 30%, rgba(250,249,245,1) 70%)',
+        paddingTop: '28px',
+        paddingBottom: '20px',
+        paddingLeft: '24px',
+        paddingRight: '24px',
+        boxSizing: 'border-box',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        pointerEvents: 'none',
+      }}>
+        <form
+          onSubmit={onSubmit}
+          style={{
+            width: '100%',
+            maxWidth: '720px',
+            margin: '0 auto',
+            pointerEvents: 'auto',
+            boxSizing: 'border-box',
+          }}
+        >
+          {card}
+          {disclaimer}
+        </form>
+      </div>
+    );
+  }
+
+  // Centered variant (empty state).
+  return (
+    <form
+      onSubmit={onSubmit}
+      style={{
+        width: '100%',
+        maxWidth: '720px',
+        marginLeft: 'auto',
+        marginRight: 'auto',
+        marginBottom: '24px',
+        paddingLeft: '24px',
+        paddingRight: '24px',
+        boxSizing: 'border-box',
+      }}
+    >
+      {card}
+      {disclaimer}
+    </form>
+  );
+}
 
 // DocumentCard component - Claude.ai style attachment card
 function DocumentCard({ msg, apiUrl }) {
@@ -64,42 +253,58 @@ function DocumentCard({ msg, apiUrl }) {
           display: 'flex',
           alignItems: 'center',
           gap: '12px',
-          border: '1px solid #e5e5e5',
-          borderRadius: '8px',
-          padding: '12px',
+          border: '1px solid #e3e1d9',
+          borderRadius: '12px',
+          padding: '12px 14px',
           background: '#ffffff',
           cursor: 'pointer',
           transition: 'all 0.2s',
           marginBottom: '12px',
+          fontFamily: '"DM Sans", system-ui, sans-serif',
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.background = '#f9fafb';
-          e.currentTarget.style.borderColor = '#d1d5db';
+          e.currentTarget.style.background = '#faf9f5';
+          e.currentTarget.style.borderColor = '#d7d4c9';
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.background = '#ffffff';
-          e.currentTarget.style.borderColor = '#e5e5e5';
+          e.currentTarget.style.borderColor = '#e3e1d9';
         }}
       >
         {/* Document Icon */}
-        <div style={{ fontSize: '24px', color: '#6b7280' }}>📄</div>
+        <div style={{
+          width: 36,
+          height: 36,
+          borderRadius: 8,
+          background: '#f0eee6',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+          color: '#57544d',
+        }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+          </svg>
+        </div>
 
         {/* Document Info */}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{
             fontSize: '14px',
-            fontWeight: 500,
-            color: '#1f2937',
+            fontWeight: 600,
+            color: '#1f1e1d',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap'
+            whiteSpace: 'nowrap',
           }}>
             {msg.filename}
           </div>
           <div style={{
             fontSize: '12px',
-            color: '#9ca3af',
-            marginTop: '2px'
+            color: '#8a877e',
+            marginTop: '2px',
           }}>
             Document · DOCX
           </div>
@@ -111,25 +316,23 @@ function DocumentCard({ msg, apiUrl }) {
           download={msg.filename}
           onClick={(e) => e.stopPropagation()}
           style={{
-            padding: '8px 16px',
-            borderRadius: '6px',
-            border: '1px solid #d1d5db',
+            padding: '6px 12px',
+            borderRadius: '8px',
+            border: '1px solid #e3e1d9',
             background: '#ffffff',
-            color: '#374151',
+            color: '#1f1e1d',
             textDecoration: 'none',
             fontSize: '13px',
-            fontWeight: 600,
+            fontWeight: 500,
             cursor: 'pointer',
             transition: 'all 0.2s',
             whiteSpace: 'nowrap',
             flexShrink: 0,
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = '#9ca3af';
-            e.currentTarget.style.background = '#f3f4f6';
+            e.currentTarget.style.background = '#f5f4ee';
           }}
           onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = '#d1d5db';
             e.currentTarget.style.background = '#ffffff';
           }}
         >
@@ -406,22 +609,20 @@ function MessageRenderer({ msg }) {
 
   // Normal text message with ReactMarkdown
   return (
-    <ReactMarkdown
-      components={{
-        h2: ({children}) => <h2 style={{fontSize: '1.3rem', fontWeight: 600, marginTop: '1.2rem', marginBottom: '0.6rem', color: '#1e293b'}}>{children}</h2>,
-        h3: ({children}) => <h3 style={{fontSize: '1.1rem', fontWeight: 600, marginTop: '1rem', marginBottom: '0.4rem', color: '#2563eb'}}>{children}</h3>,
-        p: ({children}) => <p style={{marginBottom: '0.8rem', lineHeight: 1.8, color: '#374151'}}>{children}</p>,
-        ul: ({children}) => <ul style={{paddingLeft: '1.5rem', marginBottom: '0.8rem'}}>{children}</ul>,
-        ol: ({children}) => <ol style={{paddingLeft: '1.5rem', marginBottom: '0.8rem'}}>{children}</ol>,
-        li: ({children}) => <li style={{marginBottom: '0.4rem', lineHeight: 1.7}}>{children}</li>,
-        strong: ({children}) => <strong style={{fontWeight: 600, color: '#1e293b'}}>{children}</strong>,
-        blockquote: ({children}) => <blockquote style={{borderLeft: '3px solid #2563eb', paddingLeft: '1rem', margin: '0.8rem 0', color: '#6b7280', fontStyle: 'italic'}}>{children}</blockquote>,
-        code: ({children}) => <code style={{background: '#f1f5f9', padding: '0.15rem 0.4rem', borderRadius: '4px', fontSize: '0.9em', fontFamily: 'monospace'}}>{children}</code>,
-        hr: () => <hr style={{border: 'none', borderTop: '1px solid #e2e8f0', margin: '1rem 0'}} />
-      }}
-    >
-      {msg.content}
-    </ReactMarkdown>
+    <div className="chat-markdown">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          table: ({ children }) => (
+            <div className="chat-markdown-table-wrap">
+              <table>{children}</table>
+            </div>
+          ),
+        }}
+      >
+        {msg.content}
+      </ReactMarkdown>
+    </div>
   );
 }
 
@@ -786,7 +987,7 @@ export default function Dashboard() {
         display: 'flex',
         flexDirection: 'column',
         height: '100vh',
-        background: '#f5f5f0',
+        background: '#faf9f5',
         position: 'relative',
         marginLeft: '-32px',
         marginRight: '-32px',
@@ -818,116 +1019,13 @@ export default function Dashboard() {
             </h1>
 
             {/* Input Card */}
-            <form onSubmit={handleSendMessage} style={{
-              width: '100%',
-              maxWidth: '760px',
-              marginLeft: 'auto',
-              marginRight: 'auto',
-              marginBottom: '24px',
-              paddingLeft: '24px',
-              paddingRight: '24px',
-              boxSizing: 'border-box',
-            }}>
-              <div style={{
-                background: '#ffffff',
-                border: '1px solid #e5e5e5',
-                borderRadius: '16px',
-                padding: '16px 20px',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-              }}>
-                {/* Textarea */}
-                <textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Întreabă orice despre urbanism..."
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    fontFamily: '"DM Sans", system-ui, sans-serif',
-                    fontSize: '15px',
-                    color: '#111827',
-                    resize: 'none',
-                    minHeight: '48px',
-                    maxHeight: '120px',
-                    outline: 'none',
-                    padding: '0',
-                    boxSizing: 'border-box',
-                  }}
-                  rows="2"
-                />
-
-                {/* Bottom Action Row */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingTop: '12px',
-                  borderTop: '1px solid #f0f0f0',
-                }}>
-                  {/* Plus Button */}
-                  <button
-                    type="button"
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#9ca3af',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'color 0.2s',
-                      flexShrink: 0,
-                    }}
-                    onMouseEnter={(e) => e.target.style.color = '#6b7280'}
-                    onMouseLeave={(e) => e.target.style.color = '#9ca3af'}
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                  </button>
-
-                  {/* Send Button */}
-                  <button
-                    type="submit"
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '50%',
-                      background: '#2563eb',
-                      border: 'none',
-                      color: '#ffffff',
-                      cursor: message.trim() ? 'pointer' : 'default',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'background 0.2s',
-                      flexShrink: 0,
-                      opacity: message.trim() ? 1 : 0.5,
-                    }}
-                    onMouseEnter={(e) => {
-                      if (message.trim()) e.target.style.background = '#1d4ed8';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.background = '#2563eb';
-                    }}
-                    disabled={!message.trim() || loadingChat}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <polyline points="19 12 12 5 5 12" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </form>
-
+            <ChatBar
+              message={message}
+              setMessage={setMessage}
+              onSubmit={handleSendMessage}
+              loadingChat={loadingChat}
+              variant="centered"
+            />
           </div>
         ) : (
           /* When messages exist: scroll area with messages, fixed input at bottom */
@@ -940,17 +1038,17 @@ export default function Dashboard() {
               flexDirection: 'column',
               alignItems: 'center',
               paddingTop: '32px',
-              paddingBottom: '140px',
+              paddingBottom: '160px',
             }}>
               {/* Messages Container */}
               <div style={{
                 width: '100%',
-                maxWidth: '760px',
+                maxWidth: '720px',
                 marginLeft: 'auto',
                 marginRight: 'auto',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '24px',
+                gap: '28px',
                 paddingLeft: '24px',
                 paddingRight: '24px',
                 boxSizing: 'border-box',
@@ -965,25 +1063,28 @@ export default function Dashboard() {
                       width: '100%',
                     }}
                   >
-                    <div
-                      style={{
-                        maxWidth: msg.role === 'user' ? '70%' : '100%',
-                        background: msg.role === 'user' ? '#2563eb' : 'transparent',
-                        borderRadius: msg.role === 'user' ? '18px' : '0',
-                        padding: msg.role === 'user' ? '12px 16px' : '0',
-                        fontSize: '15px',
-                        color: msg.role === 'user' ? '#ffffff' : '#374151',
-                        lineHeight: '1.6',
-                        fontFamily: '"DM Sans", system-ui, sans-serif',
-                        wordWrap: 'break-word',
-                      }}
-                    >
-                      {msg.role === 'assistant' ? (
+                    {msg.role === 'user' ? (
+                      <div
+                        style={{
+                          maxWidth: '80%',
+                          background: '#f0eee6',
+                          borderRadius: '18px',
+                          padding: '10px 16px',
+                          fontSize: '15.5px',
+                          color: '#1f1e1d',
+                          lineHeight: '1.55',
+                          fontFamily: '"DM Sans", system-ui, sans-serif',
+                          wordWrap: 'break-word',
+                          whiteSpace: 'pre-wrap',
+                        }}
+                      >
+                        {msg.content}
+                      </div>
+                    ) : (
+                      <div style={{ maxWidth: '100%', width: '100%' }}>
                         <MessageRenderer msg={msg} />
-                      ) : (
-                        msg.content
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 ))}
 
@@ -1000,123 +1101,13 @@ export default function Dashboard() {
             </div>
 
             {/* Fixed Input at Bottom */}
-            <div style={{
-              position: 'fixed',
-              bottom: 0,
-              left: '260px',
-              right: '0',
-              width: 'auto',
-              background: 'linear-gradient(to bottom, rgba(245,245,240,0) 0%, rgba(245,245,240,0.95) 20%, rgba(245,245,240,1) 60%)',
-              paddingBottom: '24px',
-              paddingTop: '16px',
-              paddingLeft: '24px',
-              paddingRight: '24px',
-              boxSizing: 'border-box',
-              display: 'flex',
-              justifyContent: 'center',
-            }}>
-              <form
-                onSubmit={handleSendMessage}
-                style={{
-                  width: '100%',
-                  maxWidth: '760px',
-                  margin: '0 auto',
-                  pointerEvents: 'auto',
-                  boxSizing: 'border-box',
-                }}
-              >
-                <div style={{
-                  background: '#ffffff',
-                  border: '1px solid #e5e5e5',
-                  borderRadius: '16px',
-                  padding: '16px 20px',
-                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.08)',
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  gap: '8px',
-                }}>
-                  {/* Plus Button */}
-                  <button
-                    type="button"
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '50%',
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#9ca3af',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'color 0.2s',
-                      flexShrink: 0,
-                    }}
-                    onMouseEnter={(e) => e.target.style.color = '#6b7280'}
-                    onMouseLeave={(e) => e.target.style.color = '#9ca3af'}
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                  </button>
-
-                  {/* Textarea */}
-                  <textarea
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Întreabă orice despre urbanism..."
-                    style={{
-                      flex: 1,
-                      background: 'transparent',
-                      border: 'none',
-                      fontFamily: '"DM Sans", system-ui, sans-serif',
-                      fontSize: '15px',
-                      color: '#111827',
-                      resize: 'none',
-                      minHeight: '32px',
-                      maxHeight: '120px',
-                      outline: 'none',
-                      padding: '0 4px',
-                      boxSizing: 'border-box',
-                    }}
-                    rows="1"
-                  />
-
-                  {/* Send Button */}
-                  <button
-                    type="submit"
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '50%',
-                      background: '#2563eb',
-                      border: 'none',
-                      color: '#ffffff',
-                      cursor: message.trim() ? 'pointer' : 'default',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'background 0.2s',
-                      flexShrink: 0,
-                      opacity: message.trim() ? 1 : 0.5,
-                    }}
-                    onMouseEnter={(e) => {
-                      if (message.trim()) e.target.style.background = '#1d4ed8';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.background = '#2563eb';
-                    }}
-                    disabled={!message.trim() || loadingChat}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <polyline points="19 12 12 5 5 12" />
-                    </svg>
-                  </button>
-                </div>
-              </form>
-            </div>
+            <ChatBar
+              message={message}
+              setMessage={setMessage}
+              onSubmit={handleSendMessage}
+              loadingChat={loadingChat}
+              variant="fixed"
+            />
           </>
         )}
       </div>

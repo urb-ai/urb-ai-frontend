@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { supabase } from '../lib/supabase';
 import { getAccessToken } from '../api/client';
 
@@ -105,6 +107,10 @@ export default function ChatPanel() {
     }
   };
 
+  const hasText = Boolean(input.trim());
+  const sendBg = hasText && !loading ? '#c96442' : '#e3e1d9';
+  const sendColor = hasText && !loading ? '#ffffff' : '#8a877e';
+
   return (
     <div
       style={{
@@ -115,8 +121,8 @@ export default function ChatPanel() {
         position: 'fixed',
         right: 0,
         top: 0,
-        background: '#faf7f2',
-        borderLeft: '1px solid #ddd4c8',
+        background: '#faf9f5',
+        borderLeft: '1px solid #e3e1d9',
         display: 'flex',
         flexDirection: 'column',
         boxSizing: 'border-box',
@@ -128,25 +134,25 @@ export default function ChatPanel() {
         style={{
           flexShrink: 0,
           padding: '14px 16px',
-          borderBottom: '1px solid #e8e0d6',
-          backgroundColor: '#faf7f2',
+          borderBottom: '1px solid #e3e1d9',
+          backgroundColor: '#faf9f5',
         }}
       >
         <h3
           style={{
             fontSize: '14px',
-            fontWeight: '600',
-            color: '#1a1613',
+            fontWeight: 600,
+            color: '#1f1e1d',
             margin: '0 0 4px 0',
             fontFamily: '"DM Sans", sans-serif',
           }}
         >
-          💬 Asistent AI
+          Asistent AI
         </h3>
         <p
           style={{
-            fontSize: '11px',
-            color: '#9a938a',
+            fontSize: '11.5px',
+            color: '#8a877e',
             margin: 0,
             fontFamily: '"DM Sans", sans-serif',
           }}
@@ -160,11 +166,11 @@ export default function ChatPanel() {
         style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '14px',
+          padding: '18px 14px',
           display: 'flex',
           flexDirection: 'column',
-          gap: '10px',
-          backgroundColor: '#faf7f2',
+          gap: '20px',
+          backgroundColor: '#faf9f5',
         }}
       >
         {messages.map((msg) => (
@@ -175,43 +181,56 @@ export default function ChatPanel() {
               justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
             }}
           >
-            <div
-              style={{
-                maxWidth: '85%',
-                background: msg.role === 'assistant' ? 'white' : '#1a1613',
-                border: msg.role === 'assistant' ? '1px solid #e8e0d6' : 'none',
-                borderRadius: '10px',
-                padding: '10px 14px',
-                fontSize: '13px',
-                color: msg.role === 'assistant' ? '#5c5466' : 'white',
-                lineHeight: '1.6',
-                fontFamily: '"DM Sans", sans-serif',
-                wordWrap: 'break-word',
-              }}
-            >
-              {msg.content}
-            </div>
+            {msg.role === 'user' ? (
+              <div
+                style={{
+                  maxWidth: '80%',
+                  background: '#f0eee6',
+                  borderRadius: '18px',
+                  padding: '10px 16px',
+                  fontSize: '14.5px',
+                  color: '#1f1e1d',
+                  lineHeight: 1.55,
+                  fontFamily: '"DM Sans", sans-serif',
+                  wordWrap: 'break-word',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {msg.content}
+              </div>
+            ) : (
+              <div
+                className="chat-markdown"
+                style={{ maxWidth: '100%', fontSize: '15px', lineHeight: 1.6 }}
+              >
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    table: ({ children }) => (
+                      <div className="chat-markdown-table-wrap">
+                        <table>{children}</table>
+                      </div>
+                    ),
+                  }}
+                >
+                  {msg.content}
+                </ReactMarkdown>
+              </div>
+            )}
           </div>
         ))}
 
         {loading && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-start',
-            }}
-          >
+          <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
             <div
               style={{
-                background: 'white',
-                border: '1px solid #e8e0d6',
-                borderRadius: '10px',
-                padding: '10px 14px',
-                fontSize: '13px',
-                color: '#5c5466',
+                fontSize: '14px',
+                color: '#8a877e',
+                letterSpacing: '2px',
+                animation: 'pulse 1s infinite',
               }}
             >
-              <span style={{ animation: 'pulse 1s infinite' }}>●●●</span>
+              ●●●
             </div>
           </div>
         )}
@@ -223,20 +242,20 @@ export default function ChatPanel() {
       <div
         style={{
           flexShrink: 0,
-          padding: '12px 14px',
-          borderTop: '1px solid #e8e0d6',
-          backgroundColor: '#faf7f2',
+          padding: '12px 14px 16px',
+          backgroundColor: '#faf9f5',
         }}
       >
         <div
           style={{
+            background: '#ffffff',
+            border: '1px solid #e3e1d9',
+            borderRadius: '20px',
+            padding: '12px 14px',
+            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
             display: 'flex',
-            alignItems: 'center',
+            flexDirection: 'column',
             gap: '8px',
-            background: 'white',
-            border: '1px solid #ddd4c8',
-            borderRadius: '24px',
-            padding: '10px 14px',
           }}
         >
           <input
@@ -247,47 +266,53 @@ export default function ChatPanel() {
             onKeyPress={handleKeyPress}
             disabled={loading}
             style={{
-              flex: 1,
               border: 'none',
               outline: 'none',
-              fontSize: '13px',
+              fontSize: '15px',
               fontFamily: '"DM Sans", sans-serif',
-              color: '#1a1613',
+              color: '#1f1e1d',
               backgroundColor: 'transparent',
+              width: '100%',
+              padding: 0,
             }}
           />
-
-          <button
-            onClick={handleSend}
-            disabled={!input.trim() || loading}
-            type="button"
-            style={{
-              width: '30px',
-              height: '30px',
-              borderRadius: '50%',
-              background: !input.trim() || loading ? '#ddd4c8' : '#1a1613',
-              border: 'none',
-              color: 'white',
-              cursor: !input.trim() || loading ? 'not-allowed' : 'pointer',
-              fontSize: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              transition: 'all 0.2s',
-            }}
-            onMouseEnter={(e) => {
-              if (input.trim() && !loading) {
-                e.target.style.background = '#2a2623';
-              }
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = !input.trim() || loading ? '#ddd4c8' : '#1a1613';
-            }}
-          >
-            →
-          </button>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              onClick={handleSend}
+              disabled={!hasText || loading}
+              type="button"
+              aria-label="Trimite"
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px',
+                background: sendBg,
+                border: 'none',
+                color: sendColor,
+                cursor: hasText && !loading ? 'pointer' : 'default',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                transition: 'background 0.2s',
+              }}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="12" y1="19" x2="12" y2="5" />
+                <polyline points="5 12 12 5 19 12" />
+              </svg>
+            </button>
+          </div>
         </div>
+        <p style={{
+          textAlign: 'center',
+          fontSize: '11px',
+          color: '#8a877e',
+          fontFamily: '"DM Sans", system-ui, sans-serif',
+          margin: '8px 0 0 0',
+        }}>
+          UrbAI poate greși. Verificați informațiile importante.
+        </p>
       </div>
 
       <style>{`
