@@ -1,9 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { getAccessToken } from '../api/client';
 
 const SYSTEM_PROMPT = 'Ești un expert în urbanism românesc. Ajuți arhitecți și urbaniști cu întrebări despre legislație, PUZ, PUD, CU, Legea 350/2001.';
 
 export default function ChatPanel() {
+  const navigate = useNavigate();
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -38,11 +41,18 @@ export default function ChatPanel() {
 
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+      const token = await getAccessToken();
+      if (!token) {
+        setLoading(false);
+        navigate('/login');
+        return;
+      }
 
       const response = await fetch(`${API_URL}/api/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
           // Keep only last 10 messages to avoid exceeding limits
@@ -53,6 +63,12 @@ export default function ChatPanel() {
           userPlan: 'free',
         }),
       });
+
+      if (response.status === 401) {
+        setLoading(false);
+        navigate('/login');
+        return;
+      }
 
       if (!response.ok) {
         const error = await response.json();

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import ReactMarkdown from 'react-markdown';
+import { getAccessToken } from '../api/client';
 
 export default function LandingPage() {
   const navigate = useNavigate();
@@ -218,6 +219,12 @@ export default function LandingPage() {
   const handleSendPublicMessage = async () => {
     if (!chatInput.trim() || chatLoading) return;
 
+    // Chat requires authentication — send anonymous users to login
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+
     const userMessage = {
       id: Date.now(),
       role: 'user',
@@ -230,6 +237,12 @@ export default function LandingPage() {
 
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+      const authToken = await getAccessToken();
+      if (!authToken) {
+        setChatLoading(false);
+        navigate('/login');
+        return;
+      }
 
       // Add empty AI message that will be filled by streaming
       const aiMessage = {
@@ -243,6 +256,7 @@ export default function LandingPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`,
         },
         body: JSON.stringify({
           // Keep only last 10 messages to avoid exceeding limits
@@ -256,6 +270,12 @@ export default function LandingPage() {
           userPlan: 'free',
         }),
       });
+
+      if (response.status === 401) {
+        setChatLoading(false);
+        navigate('/login');
+        return;
+      }
 
       if (!response.ok) {
         throw new Error('Stream failed');

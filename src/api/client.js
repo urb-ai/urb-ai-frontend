@@ -1,13 +1,25 @@
 import { useAuthStore } from '../stores/authStore';
+import { getSupabase } from '../lib/supabase';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+
+// Resolve the freshest access token available (handles token refresh).
+export async function getAccessToken() {
+  try {
+    const supabase = getSupabase();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) return session.access_token;
+  } catch (e) {
+    // Supabase not available; fall back to store
+  }
+  return useAuthStore.getState().getToken();
+}
 
 /**
  * Fetch wrapper that adds JWT token and handles API responses
  */
 export async function apiCall(path, options = {}) {
-  const authStore = useAuthStore.getState();
-  const token = authStore.getToken();
+  const token = await getAccessToken();
 
   const url = `${API_URL}${path}`;
 

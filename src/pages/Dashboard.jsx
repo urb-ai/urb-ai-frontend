@@ -7,6 +7,7 @@ import { useProiecte } from '../hooks/useProiecte';
 import Layout from '../components/Layout';
 import { SaveIndicator } from '../components/SaveIndicator';
 import { getConversations, createConversation, saveMessage, getMessages, updateConversationTitle, generateTitleFromMessage } from '../services/conversationService';
+import { getAccessToken } from '../api/client';
 
 // DocumentCard component - Claude.ai style attachment card
 function DocumentCard({ msg, apiUrl }) {
@@ -578,10 +579,17 @@ export default function Dashboard() {
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
+      const token = await getAccessToken();
+      if (!token) {
+        navigate('/login');
+        return;
+      }
+
       const response = await fetch(`${API_URL}/api/chat/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
           // Keep only last 10 messages to avoid exceeding limits
@@ -592,6 +600,11 @@ export default function Dashboard() {
           userPlan: 'free',
         }),
       });
+
+      if (response.status === 401) {
+        navigate('/login');
+        return;
+      }
 
       if (!response.ok) {
         throw new Error('Stream failed');
