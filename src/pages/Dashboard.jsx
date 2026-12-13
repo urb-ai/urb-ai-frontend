@@ -662,6 +662,25 @@ function MessageRenderer({ msg, onOpenFile, activeFile }) {
   );
 }
 
+// Istoricul trimis la server: documentele generate intră cu textul lor complet,
+// ca AI-ul să le vadă și să le poată modifica (ca la Claude).
+function toApiMessages(list) {
+  const out = [];
+  for (const m of list || []) {
+    if (!m || (m.role !== 'user' && m.role !== 'assistant')) continue;
+    if (m.type === 'thinking' || m.type === 'insufficient_credits') continue;
+    let content = m.content;
+    if (m.type === 'document') {
+      const fmts = (m.files || []).map((f) => String(f.format || '').toUpperCase()).filter(Boolean).join(', ');
+      const head = `[Document generat: „${m.title || 'Document'}”${fmts ? ` (${fmts})` : ''}]`;
+      content = m.documentText ? `${head}\n\n${m.documentText}` : head;
+    }
+    if (typeof content !== 'string' || !content.trim()) continue;
+    out.push({ role: m.role, content: content.slice(0, 45000) });
+  }
+  return out.slice(-12);
+}
+
 export default function Dashboard() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
@@ -744,7 +763,8 @@ export default function Dashboard() {
           downloadUrl: m.downloadUrl,
           filename: m.filename,
           files: m.files || null,
-          title: m.title || null
+          title: m.title || null,
+        documentText: m.documentText || null
         };
       }
       // Regular text message
@@ -834,10 +854,7 @@ export default function Dashboard() {
         },
         body: JSON.stringify({
           // Keep only last 10 messages to avoid exceeding limits
-          messages: newMessages.slice(-10).map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
+          messages: toApiMessages(newMessages),
           userPlan: 'free',
         }),
       });
@@ -929,7 +946,8 @@ export default function Dashboard() {
                   downloadUrl: parsed.downloadUrl,
                   filename: parsed.filename || (parsed.files && parsed.files[0] && parsed.files[0].filename),
                   files: parsed.files || null,
-                  title: parsed.title || null
+                  title: parsed.title || null,
+documentText: parsed.documentText || null
                 };
                 // Replace the thinking message with document message
                 setMessages((prev) => {
@@ -945,7 +963,8 @@ export default function Dashboard() {
                     downloadUrl: lastDocumentMessage.downloadUrl,
                     filename: lastDocumentMessage.filename,
                     files: lastDocumentMessage.files,
-                    title: lastDocumentMessage.title
+                    title: lastDocumentMessage.title,
+documentText: lastDocumentMessage.documentText
                   });
                   return updated;
                 });
@@ -1043,7 +1062,8 @@ export default function Dashboard() {
             downloadUrl: lastDocumentMessage.downloadUrl,
             filename: lastDocumentMessage.filename,
             files: lastDocumentMessage.files,
-            title: lastDocumentMessage.title
+            title: lastDocumentMessage.title,
+documentText: lastDocumentMessage.documentText
           });
         } else if (!isDocumentRequest) {
           await saveMessage(currentConversationId, 'assistant', fullContent);

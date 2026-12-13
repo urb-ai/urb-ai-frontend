@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAccessToken } from '../api/client';
+import UserMemoryPanel from '../components/UserMemoryPanel';
 
 export default function Memory() {
   const navigate = useNavigate();
@@ -98,6 +99,7 @@ export default function Memory() {
 
       {/* Content */}
       <div style={{ flex: 1, padding: '20px 24px', overflowY: 'auto' }}>
+<UserMemoryPanel />
         {loading && (
           <div style={{ textAlign: 'center', padding: '40px 20px', color: '#8a877e' }}>
             Se încarcă...
