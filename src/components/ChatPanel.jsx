@@ -22,6 +22,7 @@ export default function ChatPanel() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [downloadMenuId, setDownloadMenuId] = useState(null);
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -129,6 +130,58 @@ export default function ChatPanel() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
+    }
+  };
+
+  const handleDownload = async (storage_id, format) => {
+    if (!storage_id) return;
+
+    try {
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+      const token = await getAccessToken();
+      if (!token) {
+        navigate('/login');
+        return;
+      }
+
+      const response = await fetch(`${API_URL}/api/documents/${storage_id}/export`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ format }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        alert(`Download failed: ${error.error}`);
+        return;
+      }
+
+      // Get filename from Content-Disposition header
+      const contentDisposition = response.headers.get('content-disposition');
+      let filename = `document.${format}`;
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="(.+?)"/);
+        if (match) filename = match[1];
+      }
+
+      // Download file
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setDownloadMenuId(null);
+    } catch (error) {
+      console.error('Download error:', error);
+      alert('Download failed: ' + error.message);
     }
   };
 
@@ -244,12 +297,86 @@ export default function ChatPanel() {
                 >
                   {msg.content}
                 </ReactMarkdown>
-                {(msg.display_name || msg.credits_used != null) && (
-                  <MessageModelBadge
-                    display_name={msg.display_name}
-                    credits_used={msg.credits_used}
-                  />
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+                  {(msg.display_name || msg.credits_used != null) && (
+                    <MessageModelBadge
+                      display_name={msg.display_name}
+                      credits_used={msg.credits_used}
+                    />
+                  )}
+                  {msg.storage_id && msg.export_formats && msg.export_formats.length > 0 && (
+                    <div style={{ position: 'relative' }}>
+                      <button
+                        onClick={() => setDownloadMenuId(downloadMenuId === msg.id ? null : msg.id)}
+                        style={{
+                          padding: '6px 10px',
+                          fontSize: '12px',
+                          fontFamily: '"DM Sans", sans-serif',
+                          border: '1px solid #c96442',
+                          borderRadius: '6px',
+                          background: 'transparent',
+                          color: '#c96442',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                        }}
+                        onMouseEnter={(e) => {
+                          e.target.style.background = '#c96442';
+                          e.target.style.color = '#fff';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.target.style.background = 'transparent';
+                          e.target.style.color = '#c96442';
+                        }}
+                      >
+                        ⬇ Descarcă
+                      </button>
+                      {downloadMenuId === msg.id && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '100%',
+                            left: 0,
+                            marginTop: '4px',
+                            background: '#fff',
+                            border: '1px solid #e3e1d9',
+                            borderRadius: '6px',
+                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
+                            minWidth: '120px',
+                            zIndex: 100,
+                          }}
+                        >
+                          {msg.export_formats.map((fmt) => (
+                            <button
+                              key={fmt}
+                              onClick={() => handleDownload(msg.storage_id, fmt)}
+                              style={{
+                                display: 'block',
+                                width: '100%',
+                                padding: '8px 12px',
+                                fontSize: '13px',
+                                fontFamily: '"DM Sans", sans-serif',
+                                border: 'none',
+                                background: 'transparent',
+                                textAlign: 'left',
+                                cursor: 'pointer',
+                                color: '#1f1e1d',
+                                transition: 'background 0.2s',
+                              }}
+                              onMouseEnter={(e) => {
+                                e.target.style.background = '#f0eee6';
+                              }}
+                              onMouseLeave={(e) => {
+                                e.target.style.background = 'transparent';
+                              }}
+                            >
+                              {fmt.toUpperCase()}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
