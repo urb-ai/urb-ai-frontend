@@ -3,10 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import ReactMarkdown from 'react-markdown';
 import { getAccessToken } from '../api/client';
+import { usePlansStore, formatCredits } from '../stores/plansStore';
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const { byCode: plansByCode, credits_per_10_eur, ensureLoaded: ensurePlansLoaded } = usePlansStore();
+  useEffect(() => { ensurePlansLoaded(); }, [ensurePlansLoaded]);
+  const planFree = plansByCode.free;
+  const planPro = plansByCode.pro;
+  const planBusiness = plansByCode.business;
+  const planEnterprise = plansByCode.enterprise;
   const [scrolled, setScrolled] = useState(false);
   const [statsVisible, setStatsVisible] = useState(false);
   const [docCount, setDocCount] = useState(0);
@@ -840,7 +847,7 @@ export default function LandingPage() {
               flexWrap: 'wrap',
             }}
           >
-            <span>✓ 20 credite gratuite</span>
+            <span>✓ {formatCredits(planFree?.one_time_credits ?? 2000)} credite gratuite</span>
             <span>✓ Fără card bancar</span>
           </p>
 
@@ -1368,7 +1375,7 @@ export default function LandingPage() {
                 Generare Documente Complexe
               </h3>
               <p style={{ color: "var(--text2)", fontSize: '13px', lineHeight: '1.6', marginTop: '4px', fontFamily: "'DM Sans', sans-serif", fontWeight: '400' }}>
-                Economisește ore întregi de muncă. Memorii tehnice, PUZ-uri, PUD-uri și Certificate de Urbanism — redactate automat cu limbaj tehnico-juridic conform Legii 350/2001. Rezultatul: documente profesionale, gata de semnat.
+                Economisește ore întregi de muncă. Memorii tehnice, PUZ-uri, PUD-uri și Certificate de Urbanism — redactate automat cu limbaj tehnico-juridic conform Legii 169/2026. Rezultatul: documente profesionale, gata de semnat.
               </p>
             </div>
               );
@@ -1808,7 +1815,7 @@ export default function LandingPage() {
                   </div>
                   <hr style={{ border: 'none', borderTop: '1px solid var(--border)', marginBottom: '1rem' }} />
                   <div style={{ marginBottom: '1.5rem', flex: 1 }}>
-                    {['20 credite (one-time)', '1-2 documente demo', 'Export cu watermark', 'Suport email'].map(feature => (
+                    {[`${formatCredits(planFree?.one_time_credits ?? 2000)} credite (one-time)`, '1-2 documente demo', 'Export cu watermark', 'Suport email'].map(feature => (
                       <div key={feature} style={{ fontSize: '12.5px', color: "var(--text)", marginBottom: '6px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
                         <span style={{ color: "var(--accent)", fontWeight: 'bold' }}>✓</span>
                         <span>{feature}</span>
@@ -1847,10 +1854,11 @@ export default function LandingPage() {
 
             {/* Pro Plan (Popular) */}
             {(() => {
-              const basePrices = { monthly: 50, quarterly: 50 * 0.85, annual: 50 * 0.7 };
+              const basePro = planPro?.price_eur_monthly ?? 50;
+              const basePrices = { monthly: basePro, quarterly: basePro * 0.85, annual: basePro * 0.7 };
               const multiplier = { monthly: 1, quarterly: 0.85, annual: 0.7 }[billingPeriod];
-              const price = Math.round(50 * multiplier);
-              const oldPrice = billingPeriod !== 'monthly' ? 50 : null;
+              const price = Math.round(basePro * multiplier);
+              const oldPrice = billingPeriod !== 'monthly' ? basePro : null;
               const isSelected = selectedPlan === 'pro';
               return (
                 <div style={{
@@ -1904,7 +1912,7 @@ export default function LandingPage() {
                   </div>
                   <hr style={{ border: 'none', borderTop: '1px solid var(--border)', marginBottom: '1rem' }} />
                   <div style={{ marginBottom: '1.5rem', flex: 1 }}>
-                    {['200 credite/lună', '~15-20 documente', 'RAG legislativ complet', 'Export DOCX profesional', 'Chat AI cu legislație', 'Suport prioritar'].map(feature => (
+                    {[`${formatCredits(planPro?.monthly_credits ?? 50000)} credite/lună`, '~15-20 documente', 'RAG legislativ complet', 'Export DOCX profesional', 'Chat AI cu legislație', 'Suport prioritar'].map(feature => (
                       <div key={feature} style={{ fontSize: '12.5px', color: "var(--text)", marginBottom: '6px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
                         <span style={{ color: "var(--accent)", fontWeight: 'bold' }}>✓</span>
                         <span>{feature}</span>
@@ -1943,10 +1951,11 @@ export default function LandingPage() {
 
             {/* Business Plan */}
             {(() => {
-              const basePrices = { monthly: 75, quarterly: 75 * 0.85, annual: 75 * 0.7 };
+              const baseBusiness = planBusiness?.price_eur_monthly ?? 150;
+              const basePrices = { monthly: baseBusiness, quarterly: baseBusiness * 0.85, annual: baseBusiness * 0.7 };
               const multiplier = { monthly: 1, quarterly: 0.85, annual: 0.7 }[billingPeriod];
-              const price = Math.round(75 * multiplier);
-              const oldPrice = billingPeriod !== 'monthly' ? 75 : null;
+              const price = Math.round(baseBusiness * multiplier);
+              const oldPrice = billingPeriod !== 'monthly' ? baseBusiness : null;
               const isSelected = selectedPlan === 'business';
               return (
                 <div style={{
@@ -2000,7 +2009,7 @@ export default function LandingPage() {
                   </div>
                   <hr style={{ border: 'none', borderTop: '1px solid var(--border)', marginBottom: '1rem' }} />
                   <div style={{ marginBottom: '1.5rem', flex: 1 }}>
-                    {['400 credite/lună', '~30-40 documente', 'Tot ce e în Pro', '3 utilizatori incluși', 'Template DOCX personalizabil', 'Dashboard consum echipă'].map(feature => (
+                    {[`${formatCredits(planBusiness?.monthly_credits ?? 175000)} credite/lună`, '~30-40 documente', 'Tot ce e în Pro', '3 utilizatori incluși', 'Template DOCX personalizabil', 'Dashboard consum echipă'].map(feature => (
                       <div key={feature} style={{ fontSize: '12.5px', color: "var(--text)", marginBottom: '6px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
                         <span style={{ color: "var(--accent)", fontWeight: 'bold' }}>✓</span>
                         <span>{feature}</span>
@@ -2079,7 +2088,7 @@ export default function LandingPage() {
                   </div>
                   <hr style={{ border: 'none', borderTop: '1px solid var(--border)', marginBottom: '1rem' }} />
                   <div style={{ marginBottom: '1.5rem', flex: 1 }}>
-                    {['600 credite pool/lună', 'Utilizatori nelimitați', 'Tot ce e în Business', 'Pool credite partajat', 'Roluri: admin, manager, proiectant', 'Suport dedicat'].map(feature => (
+                    {[planEnterprise?.monthly_credits ? `${formatCredits(planEnterprise.monthly_credits)} credite pool/lună` : 'Credite pool personalizate', 'Utilizatori nelimitați', 'Tot ce e în Business', 'Pool credite partajat', 'Roluri: admin, manager, proiectant', 'Suport dedicat'].map(feature => (
                       <div key={feature} style={{ fontSize: '12.5px', color: "var(--text)", marginBottom: '6px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
                         <span style={{ color: "var(--accent)", fontWeight: 'bold' }}>✓</span>
                         <span>{feature}</span>
@@ -2286,7 +2295,7 @@ export default function LandingPage() {
           }}>
             <p style={{ fontSize: '0.9375rem', color: "var(--text)", margin: 0 }}>
               <strong>Credite suplimentare:</strong>{' '}
-              <span style={{ color: "var(--accent)", fontWeight: '600' }}>€10 = 50 credite</span> · Disponibile pe orice plan
+              <span style={{ color: "var(--accent)", fontWeight: '600' }}>€10 = {formatCredits(credits_per_10_eur ?? 10000)} credite</span> · Disponibile pe orice plan
             </p>
           </div>
         </div>

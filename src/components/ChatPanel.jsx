@@ -11,7 +11,7 @@ import LearnButton from './LearnButton';
 import FileCard from './FileCard';
 import FilePreviewPanel from './FilePreviewPanel';
 
-const SYSTEM_PROMPT = 'Ești un expert în urbanism românesc. Ajuți arhitecți și urbaniști cu întrebări despre legislație, PUZ, PUD, CU, Legea 350/2001.';
+const SYSTEM_PROMPT = 'Ești un expert în urbanism românesc. Ajuți arhitecți și urbaniști cu întrebări despre legislație, PUZ, PUD, CU, Legea 169/2026.';
 
 export default function ChatPanel() {
   const navigate = useNavigate();

@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/authStore';
 import Layout from '../components/Layout';
 import { SettingsProfilulMeu } from '../components/SettingsProfilulMeu';
 import { SettingsBeneficiari } from '../components/SettingsBeneficiari';
+import CreditHistoryPanel from '../components/CreditHistoryPanel';
 
 export default function Settings() {
   const { user } = useAuthStore();
@@ -903,65 +904,7 @@ export default function Settings() {
           )}
 
           {/* USAGE TAB */}
-          {activeTab === 'usage' && (
-            <>
-              <div style={{ marginBottom: '28px' }}>
-                <p style={{ fontSize: '14px', fontWeight: '500', color: '#1a1613', margin: '0 0 12px 0', fontFamily: '"DM Sans", sans-serif' }}>
-                  Credite folosite luna asta
-                </p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ flex: 1, height: '8px', background: '#e8e0d6', borderRadius: '4px', overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: '71%', background: '#c4893a', transition: 'width 0.3s' }} />
-                  </div>
-                  <p style={{ fontSize: '13px', color: '#5c5466', margin: 0, fontFamily: '"DM Sans", sans-serif', minWidth: '50px' }}>
-                    142/200
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '28px' }}>
-                <div style={{ flex: 1 }}>
-                  <p style={{ fontSize: '14px', fontWeight: '500', color: '#1a1613', margin: 0, fontFamily: '"DM Sans", sans-serif' }}>
-                    Documente generate
-                  </p>
-                </div>
-                <p style={{ fontSize: '18px', fontWeight: '600', color: '#1a1613', margin: 0, fontFamily: '"DM Sans", sans-serif', marginLeft: '20px' }}>
-                  24
-                </p>
-              </div>
-
-              <div style={{ borderBottom: '1px solid #e8e0d6', margin: '28px 0' }} />
-
-              <div>
-                <h3 style={{ fontSize: '14px', fontWeight: '600', color: '#1a1613', margin: '0 0 16px 0', fontFamily: '"DM Sans", sans-serif' }}>
-                  Istoric utilizare
-                </h3>
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', fontSize: '13px', fontFamily: '"DM Sans", sans-serif', borderCollapse: 'collapse' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid #e8e0d6' }}>
-                        <th style={{ padding: '12px 0', textAlign: 'left', color: '#5c5466', fontWeight: '500' }}>Data</th>
-                        <th style={{ padding: '12px 0', textAlign: 'left', color: '#5c5466', fontWeight: '500' }}>Tip</th>
-                        <th style={{ padding: '12px 0', textAlign: 'left', color: '#5c5466', fontWeight: '500' }}>Credite</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr style={{ borderBottom: '1px solid #f0ebe3' }}>
-                        <td style={{ padding: '12px 0', color: '#1a1613' }}>28 martie 2026</td>
-                        <td style={{ padding: '12px 0', color: '#1a1613' }}>Memoriu Tehnic</td>
-                        <td style={{ padding: '12px 0', color: '#1a1613' }}>25</td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid #f0ebe3' }}>
-                        <td style={{ padding: '12px 0', color: '#1a1613' }}>25 martie 2026</td>
-                        <td style={{ padding: '12px 0', color: '#1a1613' }}>RLU</td>
-                        <td style={{ padding: '12px 0', color: '#1a1613' }}>18</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </>
-          )}
+          {activeTab === 'usage' && <CreditHistoryPanel />}
 
           {/* ORGANIZATION TAB */}
           {activeTab === 'organization' && (

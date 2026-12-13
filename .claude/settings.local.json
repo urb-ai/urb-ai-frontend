@@ -5,7 +5,22 @@
       "Bash(git add *)",
       "Bash(git commit -m 'feat: add conversation service for Supabase CRUD operations *)",
       "Bash(git push *)",
-      "Bash(git commit -m 'feat: integrate conversation history in sidebar and dashboard *)"
+      "Bash(git commit -m 'feat: integrate conversation history in sidebar and dashboard *)",
+      "Bash(git commit -m 'fix: correct Supabase client import in conversationService *)",
+      "Bash(git commit -m 'fix: correct handleNewChat to reset state without navigate *)",
+      "Bash(git commit *)",
+      "Bash(npm run *)",
+      "Bash(npm list *)",
+      "PowerShell(Get-NetTCPConnection *)",
+      "Bash(git revert *)",
+      "Bash(npm uninstall *)",
+      "Bash(timeout 30 node test-legislatie.js)",
+      "Bash(curl -s \"http://legislatie.just.ro/apiws\")",
+      "Bash(curl -s -L \"https://legislatie.just.ro/apiws\")",
+      "Bash(curl -s -L \"https://legislatie.just.ro/apiws?wsdl\")",
+      "Bash(timeout 15 node test-legislatie.js)",
+      "Bash(timeout 20 node test-api-legislatie.js)",
+      "Bash(grep -i \"\\\\.\\(jsx\\\\|js\\)$\")"
     ]
   }
 }

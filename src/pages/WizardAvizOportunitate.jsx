@@ -631,7 +631,7 @@ export default function WizardAvizOportunitate() {
                         <label style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '1.5px', color: '#5c5466', fontWeight: 600, display: 'block', marginBottom: '8px', fontFamily: 'DM Sans, -apple-system, BlinkMacSystemFont' }}>
                           Acte normative relevante
                         </label>
-                        <TextareaWithAI value={formData.acteNormative} onChange={(e) => handleFormChange('acteNormative', e.target.value)} placeholder="Legea 350/2001, OUG 34/2006..." minHeight="80px" />
+                        <TextareaWithAI value={formData.acteNormative} onChange={(e) => handleFormChange('acteNormative', e.target.value)} placeholder="Legea 169/2026, OUG 34/2006..." minHeight="80px" />
                       </div>
                     </div>
                   </div>

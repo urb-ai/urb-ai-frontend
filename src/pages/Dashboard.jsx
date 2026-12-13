@@ -9,6 +9,9 @@ import Layout from '../components/Layout';
 import { SaveIndicator } from '../components/SaveIndicator';
 import { getConversations, createConversation, saveMessage, getMessages, updateConversationTitle, generateTitleFromMessage } from '../services/conversationService';
 import { getAccessToken } from '../api/client';
+import { useCreditsStore } from '../stores/creditsStore';
+import MessageModelBadge from '../components/MessageModelBadge';
+import InsufficientCreditsBanner from '../components/InsufficientCreditsBanner';
 
 // ChatBar — Claude-style chat input (shared by empty-state + fixed-bottom).
 function ChatBar({ message, setMessage, onSubmit, loadingChat, variant }) {
@@ -208,11 +211,13 @@ function DocumentCard({ msg, apiUrl }) {
     ? msg.downloadUrl
     : `${apiUrl}${msg.downloadUrl}`;
 
+  // Generic document types - old fixed types are deprecated
   const docTypeNames = {
-    lei_350: 'Analiza Legii 350',
-    memoriu_puz: 'Memoriu Tehnic PUZ',
-    rlu: 'Regulament Local de Urbanism',
-    aviz: 'Aviz de Oportunitate'
+    document: 'Document generat',
+    lei_350: '[DEPRECATED] Analiza Legii 350',
+    memoriu_puz: '[DEPRECATED] Memoriu Tehnic PUZ',
+    rlu: '[DEPRECATED] Regulament Local de Urbanism',
+    aviz: '[DEPRECATED] Aviz de Oportunitate'
   };
   const docName = docTypeNames[msg.documentType] || 'Document';
 
@@ -607,6 +612,11 @@ function MessageRenderer({ msg }) {
     );
   }
 
+  // Insufficient credits — inline banner instead of an AI reply.
+  if (msg.type === 'insufficient_credits') {
+    return <InsufficientCreditsBanner balance={msg.balance ?? 0} />;
+  }
+
   // Normal text message with ReactMarkdown
   return (
     <div className="chat-markdown">
@@ -807,6 +817,26 @@ export default function Dashboard() {
         return;
       }
 
+      if (response.status === 402) {
+        let balanceInfo = 0;
+        try {
+          const body = await response.json();
+          balanceInfo = body.balance ?? 0;
+        } catch {}
+        // Replace the empty assistant placeholder with an inline banner.
+        setMessages((prev) => {
+          const updated = [...prev];
+          updated[updated.length - 1] = {
+            id: aiMessage.id,
+            role: 'assistant',
+            type: 'insufficient_credits',
+            balance: balanceInfo,
+          };
+          return updated;
+        });
+        return;
+      }
+
       if (!response.ok) {
         throw new Error('Stream failed');
       }
@@ -818,6 +848,8 @@ export default function Dashboard() {
       let isDocumentStreaming = false;
       let thinkingShown = false;
       let lastDocumentMessage = null;
+      let modelInfo = null;      // { model_id, display_name, provider } from the first `model` SSE event
+      let doneInfo = null;        // { credits_used, balance, charge_ok, ... } from the final `done`
 
       while (true) {
         const { done, value } = await reader.read();
@@ -839,7 +871,23 @@ export default function Dashboard() {
 
             try {
               const parsed = JSON.parse(data);
-              if (parsed.done) break;
+              if (parsed.done) {
+                doneInfo = parsed;
+                break;
+              }
+
+              // Capture model selection — first SSE event the router emits.
+              if (parsed.type === 'model') {
+                modelInfo = {
+                  model_id: parsed.model_id,
+                  display_name: parsed.display_name,
+                  provider: parsed.provider,
+                };
+                continue;
+              }
+
+              // Ignore structural events the router emits that the UI doesn't render.
+              if (parsed.type === 'usage') continue;
 
               // Handle document generated event
               if (parsed.type === 'document_generated') {
@@ -926,6 +974,31 @@ export default function Dashboard() {
             }
           }
         }
+      }
+
+      // Attach model + credits info to the last assistant message so the
+      // `MessageModelBadge` can render it.
+      if (modelInfo || doneInfo) {
+        setMessages((prev) => {
+          const updated = [...prev];
+          const last = updated[updated.length - 1];
+          if (last && last.role === 'assistant' && !last.type) {
+            updated[updated.length - 1] = {
+              ...last,
+              display_name: modelInfo?.display_name || null,
+              credits_used: doneInfo?.credits_used ?? null,
+            };
+          }
+          return updated;
+        });
+      }
+
+      // Server is the source of truth for the new balance.
+      if (doneInfo) {
+        useCreditsStore.getState().applyChargeDelta({
+          credits_used: doneInfo.credits_used,
+          balance: doneInfo.balance,
+        });
       }
 
       // Save AI message to Supabase
@@ -1083,6 +1156,12 @@ export default function Dashboard() {
                     ) : (
                       <div style={{ maxWidth: '100%', width: '100%' }}>
                         <MessageRenderer msg={msg} />
+                        {(msg.display_name || msg.credits_used != null) && !msg.type && (
+                          <MessageModelBadge
+                            display_name={msg.display_name}
+                            credits_used={msg.credits_used}
+                          />
+                        )}
                       </div>
                     )}
                   </div>
