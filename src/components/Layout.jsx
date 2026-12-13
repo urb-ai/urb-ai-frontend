@@ -3,12 +3,18 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useConversationStore } from '../stores/conversationStore';
 import { groupConversationsByDate, deleteConversation, updateConversationTitle, getConversations } from '../services/conversationService';
+import { useCreditsStore } from '../stores/creditsStore';
+import { usePlansStore, formatCredits } from '../stores/plansStore';
+import CreditSidebarCard from './CreditSidebarCard';
 
 export default function Layout({ children, onLoadConversation, onNewChat }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
   const { conversations, activeConversationId, removeConversation, updateConversation } = useConversationStore();
+  const { plan: userPlan, balance: userBalance } = useCreditsStore();
+  const { byCode: plansByCode } = usePlansStore();
+  const userPlanDisplay = plansByCode[userPlan]?.display_name ?? userPlan;
   const [chatOpen, setChatOpen] = useState(false);
   const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1400);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -385,6 +391,40 @@ export default function Layout({ children, onLoadConversation, onNewChat }) {
             </svg>
             Documente
           </button>
+
+          {/* Memoria - Personal RAG */}
+          <button
+            onClick={() => navigate('/memory')}
+            style={{
+              background: isActive('/memory') ? 'rgba(0,0,0,0.06)' : 'transparent',
+              border: 'none',
+              padding: '8px 16px',
+              borderRadius: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              cursor: 'pointer',
+              fontSize: '14px',
+              fontWeight: isActive('/memory') ? '500' : '400',
+              color: '#1a1613',
+              fontFamily: '"DM Sans", sans-serif',
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) => {
+              if (!isActive('/memory')) e.currentTarget.style.background = 'rgba(0,0,0,0.04)';
+            }}
+            onMouseLeave={(e) => {
+              if (!isActive('/memory')) e.currentTarget.style.background = 'transparent';
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1a1613" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              <circle cx="9" cy="10" r="1" />
+              <circle cx="12" cy="10" r="1" />
+              <circle cx="15" cy="10" r="1" />
+            </svg>
+            Memoria
+          </button>
         </nav>
 
         {/* SEPARATOR */}
@@ -650,8 +690,13 @@ export default function Layout({ children, onLoadConversation, onNewChat }) {
           )}
         </div>
 
+        {/* CREDIT BALANCE CARD */}
+        <div style={{ padding: '12px 16px 0 16px', borderTop: '1px solid #ddd4c8' }}>
+          <CreditSidebarCard />
+        </div>
+
         {/* FOOTER */}
-        <div style={{ padding: '12px 16px', borderTop: '1px solid #ddd4c8', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
+        <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
           {/* LEFT: Avatar + User Info */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div
@@ -684,7 +729,7 @@ export default function Layout({ children, onLoadConversation, onNewChat }) {
                 {user?.email?.split('@')[0].toUpperCase()}
               </p>
               <p style={{ fontSize: '11px', color: '#9a938a', margin: 0, fontFamily: '"DM Sans", sans-serif' }}>
-                Pro plan · 1000 credite
+                {userPlanDisplay} · {formatCredits(userBalance)} credite
               </p>
             </div>
           </div>

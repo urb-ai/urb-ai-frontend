@@ -20,6 +20,8 @@ const WizardMemoriu = lazy(() => import('./pages/WizardMemoriu'));
 const WizardRLU = lazy(() => import('./pages/WizardRLU'));
 const WizardAvizOportunitate = lazy(() => import('./pages/WizardAvizOportunitate'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Admin = lazy(() => import('./pages/Admin'));
+const Memory = lazy(() => import('./pages/Memory'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Legal Pages
@@ -348,6 +350,27 @@ export default function App() {
             </AuthGuard>
           }
         />
+
+        {/* Memory - Personal RAG Documents */}
+        <Route
+          path="/memory"
+          element={
+            <AuthGuard>
+              <Memory />
+            </AuthGuard>
+          }
+        />
+        <Route
+          path="/app/memory"
+          element={
+            <AuthGuard>
+              <Memory />
+            </AuthGuard>
+          }
+        />
+
+        {/* Admin — email allowlist enforced server-side too */}
+        <Route path="/admin" element={<AuthGuard><Admin /></AuthGuard>} />
 
         {/* Legal Pages */}
         <Route path="/termeni-conditii" element={<TermeniConditii />} />
