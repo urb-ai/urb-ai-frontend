@@ -107,7 +107,9 @@ export async function getMessages(conversationId) {
               content: parsed.message,
               documentType: parsed.documentType,
               downloadUrl: parsed.downloadUrl,
-              filename: parsed.filename
+              filename: parsed.filename,
+              files: parsed.files || null,
+              title: parsed.title || null
             };
           }
         } catch (e) {
@@ -138,7 +140,9 @@ export async function saveMessage(conversationId, role, content, metadata = null
         message: content,
         documentType: metadata.documentType,
         downloadUrl: metadata.downloadUrl,
-        filename: metadata.filename
+        filename: metadata.filename,
+        files: metadata.files || null,
+        title: metadata.title || null
       });
     }
 
