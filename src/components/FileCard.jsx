@@ -1,58 +1,107 @@
 import React from 'react';
 
-const ICONS = {
-  docx: '📄',
-  pdf: '📑',
-  xlsx: '📊',
-  pptx: '🎯',
-  odt: '📄',
-  rtf: '📝',
-  txt: '📋',
-  md: '📝',
-  html: '🌐',
-  csv: '📊',
-  json: '{}',
-  ods: '📊',
+// Culori și etichete pe format (ca în Claude.ai: card discret, eticheta formatului colorată)
+export const FORMAT_STYLE = {
+  docx: { label: 'DOCX', color: '#2b579a', kind: 'Document Word' },
+  pdf: { label: 'PDF', color: '#c4302b', kind: 'Document PDF' },
+  xlsx: { label: 'XLSX', color: '#217346', kind: 'Foaie de calcul Excel' },
+  pptx: { label: 'PPTX', color: '#d24726', kind: 'Prezentare PowerPoint' },
+  odt: { label: 'ODT', color: '#2b579a', kind: 'Document OpenDocument' },
+  ods: { label: 'ODS', color: '#217346', kind: 'Foaie de calcul OpenDocument' },
+  rtf: { label: 'RTF', color: '#2b579a', kind: 'Document RTF' },
+  txt: { label: 'TXT', color: '#57544d', kind: 'Text' },
+  md: { label: 'MD', color: '#57544d', kind: 'Markdown' },
+  html: { label: 'HTML', color: '#57544d', kind: 'Pagină HTML' },
+  csv: { label: 'CSV', color: '#217346', kind: 'Tabel CSV' },
+  json: { label: 'JSON', color: '#57544d', kind: 'Date JSON' },
 };
 
-export default function FileCard({ file, onClick }) {
-  const icon = ICONS[file.format] || '📎';
-  const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
-  const size = file.size > 1024 * 1024 ? `${sizeMB} MB` : `${(file.size / 1024).toFixed(0)} KB`;
+export function formatSize(bytes) {
+  if (!bytes && bytes !== 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function fileExt(file) {
+  return String(file?.format || file?.filename?.split('.').pop() || '').toLowerCase();
+}
+
+export function displayName(file) {
+  const ext = fileExt(file);
+  if (file?.title) return `${file.title}.${ext}`;
+  return file?.filename || `document.${ext}`;
+}
+
+export default function FileCard({ file, onClick, active = false }) {
+  const ext = fileExt(file);
+  const style = FORMAT_STYLE[ext] || { label: ext.toUpperCase() || 'FIȘIER', color: '#57544d', kind: 'Fișier' };
+  const size = formatSize(file?.size);
 
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
+      title="Deschide previzualizarea"
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '10px',
-        padding: '10px',
-        marginTop: '8px',
-        backgroundColor: '#f0f0f0',
-        borderRadius: '8px',
+        gap: '12px',
+        width: '100%',
+        maxWidth: '420px',
+        padding: '12px 14px',
+        background: active ? '#faf9f5' : '#ffffff',
+        border: `1px solid ${active ? '#c9c5b8' : '#e3e1d9'}`,
+        borderRadius: '12px',
         cursor: 'pointer',
-        border: '1px solid #ddd',
-        transition: 'all 0.2s',
+        textAlign: 'left',
+        fontFamily: '"DM Sans", system-ui, sans-serif',
+        transition: 'background 0.15s, border-color 0.15s',
       }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.backgroundColor = '#e8e8e8';
-        e.currentTarget.style.borderColor = '#999';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.backgroundColor = '#f0f0f0';
-        e.currentTarget.style.borderColor = '#ddd';
-      }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = '#faf9f5'; e.currentTarget.style.borderColor = '#d7d4c9'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = active ? '#faf9f5' : '#ffffff'; e.currentTarget.style.borderColor = active ? '#c9c5b8' : '#e3e1d9'; }}
     >
-      <span style={{ fontSize: '20px' }}>{icon}</span>
+      <div style={{
+        position: 'relative',
+        width: 36,
+        height: 44,
+        flexShrink: 0,
+        borderRadius: 6,
+        background: '#f5f4ee',
+        border: '1px solid #e3e1d9',
+        display: 'flex',
+        alignItems: 'flex-end',
+        justifyContent: 'center',
+        paddingBottom: 6,
+        boxSizing: 'border-box',
+      }}>
+        <span style={{
+          fontSize: 8.5,
+          fontWeight: 700,
+          letterSpacing: '0.3px',
+          color: '#ffffff',
+          background: style.color,
+          borderRadius: 3,
+          padding: '1px 4px',
+        }}>
+          {style.label}
+        </span>
+      </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '12px', fontWeight: 500, color: '#333', wordBreak: 'break-word' }}>
-          {file.filename}
+        <div style={{
+          fontSize: '14px',
+          fontWeight: 600,
+          color: '#1f1e1d',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}>
+          {displayName(file)}
         </div>
-        <div style={{ fontSize: '11px', color: '#666' }}>
-          {file.format.toUpperCase()} • {size}
+        <div style={{ fontSize: '12px', color: '#8a877e', marginTop: '2px' }}>
+          {style.kind}{size ? ` · ${size}` : ''}
         </div>
       </div>
-    </div>
+    </button>
   );
 }
