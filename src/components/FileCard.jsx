@@ -14,6 +14,18 @@ export const FORMAT_STYLE = {
   html: { label: 'HTML', color: '#57544d', kind: 'Pagină HTML' },
   csv: { label: 'CSV', color: '#217346', kind: 'Tabel CSV' },
   json: { label: 'JSON', color: '#57544d', kind: 'Date JSON' },
+  odp: { label: 'ODP', color: '#d24726', kind: 'Prezentare OpenDocument' },
+  dxf: { label: 'DXF', color: '#b8860b', kind: 'Desen CAD (AutoCAD)' },
+  dwg: { label: 'DWG', color: '#b8860b', kind: 'Desen AutoCAD' },
+  svg: { label: 'SVG', color: '#6f42c1', kind: 'Planșă vectorială' },
+  png: { label: 'PNG', color: '#6f42c1', kind: 'Imagine' },
+  ifc: { label: 'IFC', color: '#0f766e', kind: 'Model BIM (ArchiCAD, Allplan, Revit)' },
+  glb: { label: 'GLB', color: '#0f766e', kind: 'Model 3D' },
+  obj: { label: 'OBJ', color: '#0f766e', kind: 'Model 3D' },
+  stl: { label: 'STL', color: '#0f766e', kind: 'Model 3D' },
+  geojson: { label: 'GEOJSON', color: '#1d6fa5', kind: 'Date GIS' },
+  kml: { label: 'KML', color: '#1d6fa5', kind: 'Google Earth' },
+  shp: { label: 'SHP', color: '#1d6fa5', kind: 'Shapefile GIS (arhivă ZIP)', fileExt: 'shp.zip' },
 };
 
 export function formatSize(bytes) {
@@ -28,7 +40,7 @@ export function fileExt(file) {
 }
 
 export function displayName(file) {
-  const ext = fileExt(file);
+  const ext = FORMAT_STYLE[fileExt(file)]?.fileExt || fileExt(file);
   if (file?.title) return `${file.title}.${ext}`;
   return file?.filename || `document.${ext}`;
 }
