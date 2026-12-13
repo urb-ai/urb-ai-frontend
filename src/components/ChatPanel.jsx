@@ -4,6 +4,10 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { supabase } from '../lib/supabase';
 import { getAccessToken } from '../api/client';
+import { useCreditsStore } from '../stores/creditsStore';
+import MessageModelBadge from './MessageModelBadge';
+import InsufficientCreditsBanner from './InsufficientCreditsBanner';
+import LearnButton from './LearnButton';
 
 const SYSTEM_PROMPT = 'Ești un expert în urbanism românesc. Ajuți arhitecți și urbaniști cu întrebări despre legislație, PUZ, PUD, CU, Legea 350/2001.';
 
@@ -72,6 +76,18 @@ export default function ChatPanel() {
         return;
       }
 
+      if (response.status === 402) {
+        let bal = 0;
+        try { bal = (await response.json()).balance ?? 0; } catch {}
+        setMessages((prev) => [...prev, {
+          id: Date.now() + 1,
+          role: 'assistant',
+          type: 'insufficient_credits',
+          balance: bal,
+        }]);
+        return;
+      }
+
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.error || 'Eroare la backend');
@@ -84,9 +100,18 @@ export default function ChatPanel() {
         id: Date.now() + 1,
         role: 'assistant',
         content: aiContent,
+        display_name: data.display_name || null,
+        credits_used: data.credits_used ?? null,
       };
 
       setMessages((prev) => [...prev, aiMessage]);
+
+      if (typeof data.balance === 'number') {
+        useCreditsStore.getState().applyChargeDelta({
+          credits_used: data.credits_used,
+          balance: data.balance,
+        });
+      }
     } catch (error) {
       console.error('Chat error:', error);
       const errorMessage = {
@@ -198,6 +223,10 @@ export default function ChatPanel() {
               >
                 {msg.content}
               </div>
+            ) : msg.type === 'insufficient_credits' ? (
+              <div style={{ maxWidth: '100%', width: '100%' }}>
+                <InsufficientCreditsBanner balance={msg.balance ?? 0} />
+              </div>
             ) : (
               <div
                 className="chat-markdown"
@@ -215,6 +244,12 @@ export default function ChatPanel() {
                 >
                   {msg.content}
                 </ReactMarkdown>
+                {(msg.display_name || msg.credits_used != null) && (
+                  <MessageModelBadge
+                    display_name={msg.display_name}
+                    credits_used={msg.credits_used}
+                  />
+                )}
               </div>
             )}
           </div>
@@ -276,7 +311,8 @@ export default function ChatPanel() {
               padding: 0,
             }}
           />
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+            <LearnButton disabled={loading} />
             <button
               onClick={handleSend}
               disabled={!hasText || loading}
