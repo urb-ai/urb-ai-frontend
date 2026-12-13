@@ -12,9 +12,11 @@ import { getAccessToken } from '../api/client';
 import { useCreditsStore } from '../stores/creditsStore';
 import MessageModelBadge from '../components/MessageModelBadge';
 import InsufficientCreditsBanner from '../components/InsufficientCreditsBanner';
+import FileCard from '../components/FileCard';
+import FilePreviewPanel, { PANEL_WIDTH } from '../components/FilePreviewPanel';
 
 // ChatBar — Claude-style chat input (shared by empty-state + fixed-bottom).
-function ChatBar({ message, setMessage, onSubmit, loadingChat, variant }) {
+function ChatBar({ message, setMessage, onSubmit, loadingChat, variant, rightOffset }) {
   const textareaRef = useRef(null);
 
   // Auto-grow 1 → ~8 rows (then scroll).
@@ -150,7 +152,8 @@ function ChatBar({ message, setMessage, onSubmit, loadingChat, variant }) {
         position: 'fixed',
         bottom: 0,
         left: '260px',
-        right: 0,
+        right: rightOffset || 0,
+        transition: 'right 0.2s',
         width: 'auto',
         background: 'linear-gradient(to bottom, rgba(250,249,245,0) 0%, rgba(250,249,245,0.9) 30%, rgba(250,249,245,1) 70%)',
         paddingTop: '28px',
@@ -557,7 +560,7 @@ function DocumentCard({ msg, apiUrl }) {
 }
 
 // MessageRenderer component - handles both text and document messages
-function MessageRenderer({ msg }) {
+function MessageRenderer({ msg, onOpenFile, activeFile }) {
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
 
   // Thinking/analyzing message
@@ -593,7 +596,30 @@ function MessageRenderer({ msg }) {
 
   // Document message - Claude.ai style attachment card
   if (msg.type === 'document') {
-    return <DocumentCard msg={msg} apiUrl={API_URL} />;
+    const files = (Array.isArray(msg.files) && msg.files.length)
+      ? msg.files.map((f) => ({ ...f, title: f.title || msg.title }))
+      : (msg.downloadUrl
+        ? [{
+            format: String(msg.filename || msg.downloadUrl).split('?')[0].split('.').pop(),
+            filename: msg.filename,
+            title: msg.title,
+            downloadUrl: msg.downloadUrl.startsWith('http') ? msg.downloadUrl : `${API_URL}${msg.downloadUrl}`,
+            previewUrl: msg.previewUrl || null,
+            size: msg.size,
+          }]
+        : []);
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
+        {files.map((f, i) => (
+          <FileCard
+            key={`${f.downloadUrl}-${i}`}
+            file={f}
+            active={!!activeFile && activeFile.downloadUrl === f.downloadUrl}
+            onClick={() => onOpenFile && onOpenFile(f)}
+          />
+        ))}
+      </div>
+    );
   }
 
   // Error message
@@ -671,6 +697,7 @@ export default function Dashboard() {
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState('');
   const [loadingChat, setLoadingChat] = useState(false);
+  const [previewFile, setPreviewFile] = useState(null);
   const messagesEndRef = useRef(null);
 
   // Conversation state from Zustand
@@ -715,7 +742,9 @@ export default function Dashboard() {
           content: m.content,
           documentType: m.documentType,
           downloadUrl: m.downloadUrl,
-          filename: m.filename
+          filename: m.filename,
+          files: m.files || null,
+          title: m.title || null
         };
       }
       // Regular text message
@@ -740,6 +769,7 @@ export default function Dashboard() {
 
   // Start new conversation
   const handleNewChat = () => {
+    setPreviewFile(null);
     setMessages([]);
     setMessage('');
     setConversationId(null);
@@ -897,7 +927,9 @@ export default function Dashboard() {
                   content: parsed.message || 'Documentul a fost generat cu succes.',
                   documentType: parsed.documentType,
                   downloadUrl: parsed.downloadUrl,
-                  filename: parsed.filename
+                  filename: parsed.filename || (parsed.files && parsed.files[0] && parsed.files[0].filename),
+                  files: parsed.files || null,
+                  title: parsed.title || null
                 };
                 // Replace the thinking message with document message
                 setMessages((prev) => {
@@ -911,7 +943,9 @@ export default function Dashboard() {
                     content: lastDocumentMessage.content,
                     documentType: lastDocumentMessage.documentType,
                     downloadUrl: lastDocumentMessage.downloadUrl,
-                    filename: lastDocumentMessage.filename
+                    filename: lastDocumentMessage.filename,
+                    files: lastDocumentMessage.files,
+                    title: lastDocumentMessage.title
                   });
                   return updated;
                 });
@@ -1007,7 +1041,9 @@ export default function Dashboard() {
           await saveMessage(currentConversationId, 'assistant', lastDocumentMessage.content, {
             documentType: lastDocumentMessage.documentType,
             downloadUrl: lastDocumentMessage.downloadUrl,
-            filename: lastDocumentMessage.filename
+            filename: lastDocumentMessage.filename,
+            files: lastDocumentMessage.files,
+            title: lastDocumentMessage.title
           });
         } else if (!isDocumentRequest) {
           await saveMessage(currentConversationId, 'assistant', fullContent);
@@ -1067,6 +1103,9 @@ export default function Dashboard() {
         marginTop: '-24px',
         marginBottom: '-24px',
         width: 'calc(100% + 64px)',
+        paddingRight: previewFile ? PANEL_WIDTH : 0,
+        boxSizing: 'border-box',
+        transition: 'padding-right 0.2s',
       }}>
         {/* When no messages: centered vertical layout */}
         {messages.length === 0 ? (
@@ -1155,7 +1194,7 @@ export default function Dashboard() {
                       </div>
                     ) : (
                       <div style={{ maxWidth: '100%', width: '100%' }}>
-                        <MessageRenderer msg={msg} />
+                        <MessageRenderer msg={msg} onOpenFile={setPreviewFile} activeFile={previewFile} />
                         {(msg.display_name || msg.credits_used != null) && !msg.type && (
                           <MessageModelBadge
                             display_name={msg.display_name}
@@ -1186,10 +1225,13 @@ export default function Dashboard() {
               onSubmit={handleSendMessage}
               loadingChat={loadingChat}
               variant="fixed"
+              rightOffset={previewFile ? PANEL_WIDTH : 0}
             />
           </>
         )}
       </div>
+
+      <FilePreviewPanel file={previewFile} onClose={() => setPreviewFile(null)} />
 
       {/* Projects Section Below (for reference) */}
       <div style={{ padding: '32px', maxWidth: '1400px', margin: '0 auto', display: 'none' }}>
