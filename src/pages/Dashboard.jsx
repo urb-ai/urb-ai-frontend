@@ -891,6 +891,7 @@ export default function Dashboard() {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullContent = '';
+let sseBuffer = ''; // evenimentele SSE mari pot veni în mai multe bucăți de rețea
       let isDocumentRequest = false;
       let isDocumentStreaming = false;
       let thinkingShown = false;
@@ -909,7 +910,9 @@ export default function Dashboard() {
           isDocumentStreaming = true;
         }
 
-        const lines = chunk.split('\n');
+        sseBuffer += chunk;
+const lines = sseBuffer.split('\n');
+sseBuffer = lines.pop(); // ultima linie poate fi incompletă: o păstrăm pentru bucata următoare
 
         for (const line of lines) {
           if (line.startsWith('data: ')) {
