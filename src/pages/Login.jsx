@@ -72,14 +72,21 @@ export default function Login() {
 
       if (oauthError) {
         console.error(`[OAuth] Error for ${provider}:`, oauthError);
-        setError(oauthError.message || `Eroare la conectare cu ${provider}`);
+        const errorMessages = {
+          'Provider not found': 'Furnizorul de autentificare nu este disponibil',
+          'OAuth callback error': 'Eroare în procesul de autentificare',
+          'Invalid request': 'Cerere nevalidă',
+          'unknown': 'Eroare la conectare'
+        };
+        const userMessage = errorMessages[oauthError.error] || errorMessages['unknown'];
+        setError(userMessage);
         setLoading(false);
       } else {
         console.log(`[OAuth] OAuth initiated for ${provider}`, data);
       }
     } catch (err) {
       console.error(`[OAuth] Exception for ${provider}:`, err);
-      setError(err.message || `Eroare la conectare cu ${provider}`);
+      setError('Eroare la conectare. Te rog încearcă din nou.');
       setLoading(false);
     }
   };
@@ -365,7 +372,8 @@ export default function Login() {
                 label="Continuă cu Google"
               />
 
-              {/* LinkedIn */}
+              {/* LinkedIn — hidden, provider not active */}
+              {false && (
               <SocialButton
                 provider="linkedin_oidc"
                 icon={
@@ -375,8 +383,10 @@ export default function Login() {
                 }
                 label="Continuă cu LinkedIn"
               />
+              )}
 
-              {/* Apple */}
+              {/* Apple — hidden, provider not active */}
+              {false && (
               <SocialButton
                 provider="apple"
                 icon={
@@ -386,6 +396,7 @@ export default function Login() {
                 }
                 label="Continuă cu Apple"
               />
+              )}
             </div>
 
             {/* Separator */}
@@ -648,7 +659,7 @@ export default function Login() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', marginBottom: '40px', flex: '1' }}>
             {[
               'Generează memorii tehnice în minute',
-              'Legislație urbanistică actualizată automat',
+              'Legislație urbanistică la zi (Legea 169/2026)',
               'Export direct în format DOCX profesional'
             ].map((feature, index) => (
               <div
@@ -680,25 +691,7 @@ export default function Login() {
             ))}
           </div>
 
-          {/* Statistics Bar */}
-          <div
-            style={{
-              fontSize: '0.75rem',
-              color: '#9a938a',
-              textAlign: 'center',
-              display: 'flex',
-              justifyContent: 'center',
-              gap: '8px',
-              flexWrap: 'wrap',
-              marginTop: 'auto',
-            }}
-          >
-            <span>500+ Documente generate</span>
-            <span>·</span>
-            <span>98% Satisfacție</span>
-            <span>·</span>
-            <span>10x Mai rapid</span>
-          </div>
+          {/* Statistics Bar — removed */}
         </div>
       </div>
 
