@@ -8,6 +8,8 @@ import { useCreditsStore } from '../stores/creditsStore';
 import MessageModelBadge from './MessageModelBadge';
 import InsufficientCreditsBanner from './InsufficientCreditsBanner';
 import LearnButton from './LearnButton';
+import FileCard from './FileCard';
+import FilePreviewPanel from './FilePreviewPanel';
 
 const SYSTEM_PROMPT = 'Ești un expert în urbanism românesc. Ajuți arhitecți și urbaniști cu întrebări despre legislație, PUZ, PUD, CU, Legea 350/2001.';
 
@@ -22,7 +24,8 @@ export default function ChatPanel() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [downloadMenuId, setDownloadMenuId] = useState(null);
+  const [previewPanel, setPreviewPanel] = useState(null); // { document_id, metadata }
+  const [documents, setDocuments] = useState({}); // Cache: document_id -> { id, titlu, format, marime, created_at }
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -96,6 +99,7 @@ export default function ChatPanel() {
 
       const data = await response.json();
       const aiContent = data.content || 'Fără răspuns';
+      const document_id = data.document_id || null;
 
       const aiMessage = {
         id: Date.now() + 1,
@@ -103,9 +107,30 @@ export default function ChatPanel() {
         content: aiContent,
         display_name: data.display_name || null,
         credits_used: data.credits_used ?? null,
+        document_id,
       };
 
       setMessages((prev) => [...prev, aiMessage]);
+
+      // If document was saved, fetch its metadata
+      if (document_id) {
+        try {
+          const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+          const token = await getAccessToken();
+          const metaResponse = await fetch(`${API_URL}/api/documents/${document_id}/meta`, {
+            headers: { 'Authorization': `Bearer ${token}` },
+          });
+          if (metaResponse.ok) {
+            const docMeta = await metaResponse.json();
+            setDocuments((prev) => ({
+              ...prev,
+              [document_id]: docMeta,
+            }));
+          }
+        } catch (err) {
+          console.warn('Failed to fetch document metadata:', err);
+        }
+      }
 
       if (typeof data.balance === 'number') {
         useCreditsStore.getState().applyChargeDelta({
@@ -130,58 +155,6 @@ export default function ChatPanel() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
-    }
-  };
-
-  const handleDownload = async (storage_id, format) => {
-    if (!storage_id) return;
-
-    try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
-      const token = await getAccessToken();
-      if (!token) {
-        navigate('/login');
-        return;
-      }
-
-      const response = await fetch(`${API_URL}/api/documents/${storage_id}/export`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ format }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        alert(`Download failed: ${error.error}`);
-        return;
-      }
-
-      // Get filename from Content-Disposition header
-      const contentDisposition = response.headers.get('content-disposition');
-      let filename = `document.${format}`;
-      if (contentDisposition) {
-        const match = contentDisposition.match(/filename="(.+?)"/);
-        if (match) filename = match[1];
-      }
-
-      // Download file
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      setDownloadMenuId(null);
-    } catch (error) {
-      console.error('Download error:', error);
-      alert('Download failed: ' + error.message);
     }
   };
 
@@ -281,100 +254,42 @@ export default function ChatPanel() {
                 <InsufficientCreditsBanner balance={msg.balance ?? 0} />
               </div>
             ) : (
-              <div
-                className="chat-markdown"
-                style={{ maxWidth: '100%', fontSize: '15px', lineHeight: 1.6 }}
-              >
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    table: ({ children }) => (
-                      <div className="chat-markdown-table-wrap">
-                        <table>{children}</table>
-                      </div>
-                    ),
-                  }}
+              <div style={{ maxWidth: '100%', width: '100%' }}>
+                <div
+                  className="chat-markdown"
+                  style={{ fontSize: '15px', lineHeight: 1.6 }}
                 >
-                  {msg.content}
-                </ReactMarkdown>
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      table: ({ children }) => (
+                        <div className="chat-markdown-table-wrap">
+                          <table>{children}</table>
+                        </div>
+                      ),
+                    }}
+                  >
+                    {msg.content}
+                  </ReactMarkdown>
+                </div>
+
+                {/* File Card - if document was saved */}
+                {msg.document_id && documents[msg.document_id] && (
+                  <div style={{ marginTop: '12px' }}>
+                    <FileCard
+                      document={documents[msg.document_id]}
+                      onPreview={() => setPreviewPanel(msg.document_id)}
+                    />
+                  </div>
+                )}
+
+                {/* Footer: Badge + Download button */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
                   {(msg.display_name || msg.credits_used != null) && (
                     <MessageModelBadge
                       display_name={msg.display_name}
                       credits_used={msg.credits_used}
                     />
-                  )}
-                  {msg.storage_id && msg.export_formats && msg.export_formats.length > 0 && (
-                    <div style={{ position: 'relative' }}>
-                      <button
-                        onClick={() => setDownloadMenuId(downloadMenuId === msg.id ? null : msg.id)}
-                        style={{
-                          padding: '6px 10px',
-                          fontSize: '12px',
-                          fontFamily: '"DM Sans", sans-serif',
-                          border: '1px solid #c96442',
-                          borderRadius: '6px',
-                          background: 'transparent',
-                          color: '#c96442',
-                          cursor: 'pointer',
-                          transition: 'all 0.2s',
-                        }}
-                        onMouseEnter={(e) => {
-                          e.target.style.background = '#c96442';
-                          e.target.style.color = '#fff';
-                        }}
-                        onMouseLeave={(e) => {
-                          e.target.style.background = 'transparent';
-                          e.target.style.color = '#c96442';
-                        }}
-                      >
-                        ⬇ Descarcă
-                      </button>
-                      {downloadMenuId === msg.id && (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            top: '100%',
-                            left: 0,
-                            marginTop: '4px',
-                            background: '#fff',
-                            border: '1px solid #e3e1d9',
-                            borderRadius: '6px',
-                            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)',
-                            minWidth: '120px',
-                            zIndex: 100,
-                          }}
-                        >
-                          {msg.export_formats.map((fmt) => (
-                            <button
-                              key={fmt}
-                              onClick={() => handleDownload(msg.storage_id, fmt)}
-                              style={{
-                                display: 'block',
-                                width: '100%',
-                                padding: '8px 12px',
-                                fontSize: '13px',
-                                fontFamily: '"DM Sans", sans-serif',
-                                border: 'none',
-                                background: 'transparent',
-                                textAlign: 'left',
-                                cursor: 'pointer',
-                                color: '#1f1e1d',
-                                transition: 'background 0.2s',
-                              }}
-                              onMouseEnter={(e) => {
-                                e.target.style.background = '#f0eee6';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.target.style.background = 'transparent';
-                              }}
-                            >
-                              {fmt.toUpperCase()}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                   )}
                 </div>
               </div>
@@ -484,6 +399,14 @@ export default function ChatPanel() {
           50% { opacity: 0.5; }
         }
       `}</style>
+
+      {/* File Preview Panel */}
+      {previewPanel && documents[previewPanel] && (
+        <FilePreviewPanel
+          document={documents[previewPanel]}
+          onClose={() => setPreviewPanel(null)}
+        />
+      )}
     </div>
   );
 }
