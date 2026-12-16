@@ -1003,7 +1003,7 @@ documentText: parsed.documentText || null
                   updated.pop();
                   // Add document message with download button
                   updated.push({
-                    id: Date.now(),
+                    id: aiMessage.id,
                     role: 'assistant',
                     type: 'document',
                     content: lastDocumentMessage.content,
@@ -1025,7 +1025,7 @@ documentText: lastDocumentMessage.documentText
                   const updated = [...prev];
                   updated.pop();
                   updated.push({
-                    id: Date.now(),
+                    id: aiMessage.id,
                     role: 'assistant',
                     type: 'error',
                     content: parsed.error || 'Eroare la generarea documentului.'
