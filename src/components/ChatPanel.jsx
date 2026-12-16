@@ -107,6 +107,7 @@ export default function ChatPanel() {
         content: aiContent,
         display_name: data.display_name || null,
         credits_used: data.credits_used ?? data.credits_charged ?? null,
+        durata_s: data.durata_s ?? null,
         document_id,
       };
 
@@ -290,6 +291,7 @@ export default function ChatPanel() {
                     <MessageModelBadge
                       display_name={msg.display_name}
                       credits_used={msg.credits_used}
+                      durata_s={msg.durata_s}
                     />
                   )}
                 </div>

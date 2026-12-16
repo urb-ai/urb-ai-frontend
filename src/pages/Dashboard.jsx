@@ -1132,6 +1132,7 @@ documentText: lastDocumentMessage.documentText
               ...last,
               display_name: modelInfo?.display_name || null,
               credits_used: doneInfo?.credits_used ?? doneInfo?.credits_charged ?? null,
+              durata_s: doneInfo?.durata_s ?? null,
             };
           }
           return updated;
@@ -1313,6 +1314,7 @@ documentText: lastDocumentMessage.documentText,
                           <MessageModelBadge
                             display_name={msg.display_name}
                             credits_used={msg.credits_used}
+                            durata_s={msg.durata_s}
                           />
                         )}
                         {msg.type === 'document' && (msg.credits_used != null || msg.durata_s != null) && (
