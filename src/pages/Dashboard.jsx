@@ -573,7 +573,7 @@ function MessageRenderer({ msg, onOpenFile, activeFile }) {
         padding: '16px',
       }}>
         <p style={{ margin: '0 0 12px 0', color: '#1e293b', fontSize: '15px', lineHeight: 1.6 }}>
-          Se analizează cererea și se generează documentul...
+          {msg.content || 'Se analizează cererea și se generează documentul...'}
         </p>
         <div style={{
           display: 'flex',
@@ -796,6 +796,27 @@ export default function Dashboard() {
     if (resetConversation) resetConversation();
   };
 
+  // Când stream-ul SSE cade în timpul unui document, serverul îl termină oricum și îl salvează cu requestId-ul cererii.
+  const asteaptaDocumentul = async (requestId) => {
+    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+    const limita = Date.now() + 15 * 60 * 1000;
+    while (Date.now() < limita) {
+      await new Promise((r) => setTimeout(r, 5000));
+      try {
+        const token = await getAccessToken();
+        if (!token) continue;
+        const res = await fetch(`${API_URL}/api/documents/list`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) continue;
+        const { documents = [] } = await res.json();
+        const doc = documents.find((d) => d.date_wizard?.requestId === requestId);
+        if (doc) return doc;
+      } catch {
+        // rețea instabilă: reîncercăm la următorul pas
+      }
+    }
+    return null;
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!message.trim() || loadingChat) return;
@@ -836,6 +857,12 @@ export default function Dashboard() {
       content: '',
     };
     setMessages([...newMessages, aiMessage]);
+    const requestId = crypto.randomUUID();
+    // Actualizează mesajul de așteptare doar dacă utilizatorul e încă în conversația cererii
+    const actualizeazaMesaj = (fn) => {
+      if (currentConversationId && useConversationStore.getState().conversationId !== currentConversationId) return;
+      setMessages((prev) => prev.map((m) => (m.id === aiMessage.id ? fn(m) : m)));
+    };
 
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
@@ -856,6 +883,7 @@ export default function Dashboard() {
           // Keep only last 10 messages to avoid exceeding limits
           messages: toApiMessages(newMessages),
           userPlan: 'free',
+          requestId,
         }),
       });
 
@@ -899,8 +927,16 @@ let sseBuffer = ''; // evenimentele SSE mari pot veni în mai multe bucăți de 
       let modelInfo = null;      // { model_id, display_name, provider } from the first `model` SSE event
       let doneInfo = null;        // { credits_used, balance, charge_ok, ... } from the final `done`
 
+      let streamIntrerupt = false;
       while (true) {
-        const { done, value } = await reader.read();
+        let done, value;
+        try {
+          ({ done, value } = await reader.read());
+        } catch (readErr) {
+          console.warn('Stream întrerupt:', readErr);
+          streamIntrerupt = true;
+          break;
+        }
         if (done) break;
 
         const chunk = decoder.decode(value, { stream: true });
@@ -938,6 +974,13 @@ sseBuffer = lines.pop(); // ultima linie poate fi incompletă: o păstrăm pentr
 
               // Ignore structural events the router emits that the UI doesn't render.
               if (parsed.type === 'usage') continue;
+
+              if (parsed.type === 'generating') {
+                isDocumentStreaming = true;
+                thinkingShown = true;
+                actualizeazaMesaj(() => ({ id: aiMessage.id, role: 'assistant', type: 'thinking', content: parsed.message }));
+                continue;
+              }
 
               // Handle document generated event
               if (parsed.type === 'document_generated') {
@@ -1028,6 +1071,36 @@ documentText: lastDocumentMessage.documentText
             } catch (e) {
               // Ignore parse errors
             }
+          }
+        }
+      }
+
+      if (isDocumentStreaming && !isDocumentRequest) {
+        if (!streamIntrerupt && !doneInfo) streamIntrerupt = true;
+        if (streamIntrerupt) {
+          actualizeazaMesaj(() => ({ id: aiMessage.id, role: 'assistant', type: 'thinking', content: 'Documentul se generează în continuare…' }));
+          const doc = await asteaptaDocumentul(requestId);
+          isDocumentRequest = true;
+          if (doc) {
+            const dw = doc.date_wizard || {};
+            lastDocumentMessage = {
+              content: dw.message || 'Documentul a fost generat cu succes.',
+              documentType: dw.documentType,
+              downloadUrl: dw.downloadUrl,
+              filename: dw.filename || (dw.files && dw.files[0] && dw.files[0].filename),
+              files: dw.files || null,
+              title: dw.title || null,
+              documentText: doc.sectiuni?.documentText || null,
+            };
+            actualizeazaMesaj(() => ({ id: aiMessage.id, role: 'assistant', type: 'document', ...lastDocumentMessage }));
+            useCreditsStore.getState().refresh();
+          } else {
+            actualizeazaMesaj(() => ({
+              id: aiMessage.id,
+              role: 'assistant',
+              type: 'error',
+              content: 'Documentul nu a apărut în 15 minute. Generarea a eșuat sau durează neobișnuit de mult. Verifică lista de documente mai târziu sau încearcă din nou.',
+            }));
           }
         }
       }
