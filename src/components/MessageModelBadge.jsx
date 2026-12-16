@@ -6,12 +6,22 @@ import { formatCredits } from '../stores/plansStore';
  * Props:
  *   credits_used   number
  *   display_name   string (e.g. "Claude Sonnet 5.5")
+ *   durata_s       number (opțional, documente: "−197 credite · 4 min 19 s")
  */
-export default function MessageModelBadge({ credits_used, display_name }) {
-  if (credits_used == null && !display_name) return null;
+function formatDurata(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  return m ? `${m} min ${s % 60} s` : `${s} s`;
+}
+
+export default function MessageModelBadge({ credits_used, display_name, durata_s }) {
+  if (credits_used == null && !display_name && durata_s == null) return null;
   const parts = [];
   if (typeof credits_used === 'number') {
     parts.push(`−${formatCredits(credits_used)} credite`);
+  }
+  if (typeof durata_s === 'number') {
+    parts.push(formatDurata(durata_s));
   }
   if (display_name) {
     // Strip the redundant "Claude " prefix if present — shorter chip.

@@ -764,7 +764,9 @@ export default function Dashboard() {
           filename: m.filename,
           files: m.files || null,
           title: m.title || null,
-        documentText: m.documentText || null
+        documentText: m.documentText || null,
+          credits_used: m.credits_used ?? null,
+          durata_s: m.durata_s ?? null
         };
       }
       // Regular text message
@@ -1079,8 +1081,13 @@ documentText: lastDocumentMessage.documentText
         if (!streamIntrerupt && !doneInfo) streamIntrerupt = true;
         if (streamIntrerupt) {
           actualizeazaMesaj(() => ({ id: aiMessage.id, role: 'assistant', type: 'thinking', content: 'Documentul se generează în continuare…' }));
-          const doc = await asteaptaDocumentul(requestId);
+          let doc = await asteaptaDocumentul(requestId);
           isDocumentRequest = true;
+          // Creditele și durata ajung pe document câteva secunde după el (după taxare)
+          for (let i = 0; doc && doc.date_wizard?.credite_total == null && i < 6; i++) {
+            await new Promise((r) => setTimeout(r, 5000));
+            doc = (await asteaptaDocumentul(requestId)) || doc;
+          }
           if (doc) {
             const dw = doc.date_wizard || {};
             lastDocumentMessage = {
@@ -1091,6 +1098,8 @@ documentText: lastDocumentMessage.documentText
               files: dw.files || null,
               title: dw.title || null,
               documentText: doc.sectiuni?.documentText || null,
+              credits_used: dw.credite_total ?? null,
+              durata_s: dw.durata_s ?? null,
             };
             actualizeazaMesaj(() => ({ id: aiMessage.id, role: 'assistant', type: 'document', ...lastDocumentMessage }));
             useCreditsStore.getState().refresh();
@@ -1103,6 +1112,13 @@ documentText: lastDocumentMessage.documentText
             }));
           }
         }
+      }
+
+      // Documente: totalul creditelor (toate etapele) și durata, sub FileCard
+      if (doneInfo && lastDocumentMessage && !streamIntrerupt) {
+        lastDocumentMessage.credits_used = doneInfo.credits_used ?? doneInfo.credits_charged ?? null;
+        lastDocumentMessage.durata_s = doneInfo.durata_s ?? null;
+        actualizeazaMesaj((m) => ({ ...m, credits_used: lastDocumentMessage.credits_used, durata_s: lastDocumentMessage.durata_s }));
       }
 
       // Attach model + credits info to the last assistant message so the
@@ -1139,7 +1155,9 @@ documentText: lastDocumentMessage.documentText
             filename: lastDocumentMessage.filename,
             files: lastDocumentMessage.files,
             title: lastDocumentMessage.title,
-documentText: lastDocumentMessage.documentText
+documentText: lastDocumentMessage.documentText,
+            credits_used: lastDocumentMessage.credits_used ?? null,
+            durata_s: lastDocumentMessage.durata_s ?? null
           });
         } else if (!isDocumentRequest) {
           await saveMessage(currentConversationId, 'assistant', fullContent);
@@ -1296,6 +1314,9 @@ documentText: lastDocumentMessage.documentText
                             display_name={msg.display_name}
                             credits_used={msg.credits_used}
                           />
+                        )}
+                        {msg.type === 'document' && (msg.credits_used != null || msg.durata_s != null) && (
+                          <MessageModelBadge credits_used={msg.credits_used} durata_s={msg.durata_s} />
                         )}
                       </div>
                     )}
