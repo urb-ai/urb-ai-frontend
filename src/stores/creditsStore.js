@@ -5,6 +5,7 @@ import { apiGet } from '../api/client';
  * Server-backed credit balance store.
  *
  *   state.balance            — int
+ *   state.last_grant         — int | null (soldul acordat ultima dată, din ultimul grant)
  *   state.monthly_allowance  — int
  *   state.plan               — 'free' | 'pro' | 'business' | 'enterprise'
  *   state.low_balance        — bool (server-reported)
@@ -20,6 +21,7 @@ import { apiGet } from '../api/client';
 
 export const useCreditsStore = create((set, get) => ({
   balance: 0,
+  last_grant: null,
   monthly_allowance: 0,
   plan: 'free',
   period_start: null,
@@ -35,6 +37,7 @@ export const useCreditsStore = create((set, get) => ({
       const data = await apiGet('/api/credits/balance');
       set({
         balance: data.balance ?? 0,
+        last_grant: data.last_grant ?? null,
         monthly_allowance: data.monthly_allowance ?? 0,
         plan: data.plan ?? 'free',
         period_start: data.period_start ?? null,
@@ -62,7 +65,7 @@ export const useCreditsStore = create((set, get) => ({
   },
 
   reset: () => set({
-    balance: 0, monthly_allowance: 0, plan: 'free', period_start: null,
+    balance: 0, last_grant: null, monthly_allowance: 0, plan: 'free', period_start: null,
     low_balance: false, loading: false, loaded: false, error: null,
   }),
 }));

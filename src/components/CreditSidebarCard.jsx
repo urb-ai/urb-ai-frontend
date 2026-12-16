@@ -9,17 +9,18 @@ import { usePlansStore, formatCredits } from '../stores/plansStore';
  */
 export default function CreditSidebarCard() {
   const navigate = useNavigate();
-  const { balance, monthly_allowance, plan, low_balance, loaded, refresh } = useCreditsStore();
+  const { balance, last_grant, monthly_allowance, plan, low_balance, loaded, refresh } = useCreditsStore();
   const { byCode, ensureLoaded } = usePlansStore();
 
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { ensureLoaded(); }, [ensureLoaded]);
 
   const planRow = byCode[plan];
-  // The denominator is the plan's monthly allowance; for 'free' (one-time) we
-  // show one_time_credits instead.
-  const denom =
-    plan === 'free'
+  // Maximul barei = soldul acordat ultima dată (ultimul grant din credit_ledger).
+  // Fără niciun grant: alocarea lunară a planului, sau creditele unice la 'free'.
+  const denom = last_grant > 0
+    ? last_grant
+    : plan === 'free'
       ? planRow?.one_time_credits ?? 0
       : monthly_allowance || planRow?.monthly_credits || 0;
   const pct = denom > 0 ? Math.min(100, Math.max(0, (balance / denom) * 100)) : 0;

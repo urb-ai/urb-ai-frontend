@@ -106,7 +106,7 @@ export default function ChatPanel() {
         role: 'assistant',
         content: aiContent,
         display_name: data.display_name || null,
-        credits_used: data.credits_used ?? null,
+        credits_used: data.credits_used ?? data.credits_charged ?? null,
         document_id,
       };
 
@@ -132,10 +132,11 @@ export default function ChatPanel() {
         }
       }
 
-      if (typeof data.balance === 'number') {
+      const balanceAfter = data.balance ?? data.balance_after;
+      if (typeof balanceAfter === 'number') {
         useCreditsStore.getState().applyChargeDelta({
-          credits_used: data.credits_used,
-          balance: data.balance,
+          credits_used: data.credits_used ?? data.credits_charged,
+          balance: balanceAfter,
         });
       }
     } catch (error) {

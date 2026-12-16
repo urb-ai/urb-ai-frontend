@@ -1042,7 +1042,7 @@ documentText: lastDocumentMessage.documentText
             updated[updated.length - 1] = {
               ...last,
               display_name: modelInfo?.display_name || null,
-              credits_used: doneInfo?.credits_used ?? null,
+              credits_used: doneInfo?.credits_used ?? doneInfo?.credits_charged ?? null,
             };
           }
           return updated;
@@ -1052,8 +1052,8 @@ documentText: lastDocumentMessage.documentText
       // Server is the source of truth for the new balance.
       if (doneInfo) {
         useCreditsStore.getState().applyChargeDelta({
-          credits_used: doneInfo.credits_used,
-          balance: doneInfo.balance,
+          credits_used: doneInfo.credits_used ?? doneInfo.credits_charged,
+          balance: doneInfo.balance ?? doneInfo.balance_after,
         });
       }
 
