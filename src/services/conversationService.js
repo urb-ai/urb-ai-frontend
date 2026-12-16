@@ -87,16 +87,25 @@ export async function deleteConversation(conversationId) {
 export async function getMessages(conversationId) {
   try {
     const supabase = getSupabase();
-    const { data, error } = await supabase
+    // metadata (creditele și durata răspunsului) există după migrarea 011; fără ea se citește ca înainte
+    const citeste = (coloane) => supabase
       .from('messages')
-      .select('id, role, content, created_at')
+      .select(coloane)
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true });
+    let { data, error } = await citeste('id, role, content, created_at, metadata');
+    if (error && error.code === '42703') ({ data, error } = await citeste('id, role, content, created_at'));
 
     if (error) throw error;
 
     // Parse document messages from JSON back to objects
-    const messages = (data || []).map(msg => {
+    const messages = (data || []).map(raw => {
+      const { metadata, ...msg } = raw;
+      // Rândul „−X credite · Y s” sub răspunsurile din chat
+      if (metadata && (metadata.credits_used != null || metadata.durata_s != null)) {
+        msg.credits_used = metadata.credits_used ?? null;
+        msg.durata_s = metadata.durata_s ?? null;
+      }
       if (msg.content && msg.content.startsWith('{"type":"document"')) {
         try {
           const parsed = JSON.parse(msg.content);
@@ -131,7 +140,8 @@ export async function getMessages(conversationId) {
 }
 
 // Save message to conversation
-export async function saveMessage(conversationId, role, content, metadata = null) {
+// `info` (opțional): { credits_used, durata_s } pentru răspunsurile AI, salvate în messages.metadata
+export async function saveMessage(conversationId, role, content, metadata = null, info = null) {
   try {
     const supabase = getSupabase();
 
@@ -152,17 +162,17 @@ export async function saveMessage(conversationId, role, content, metadata = null
       });
     }
 
-    const { data, error } = await supabase
-      .from('messages')
-      .insert([
-        {
-          conversation_id: conversationId,
-          role: role,
-          content: messageContent
-        }
-      ])
-      .select()
-      .single();
+    const rand = { conversation_id: conversationId, role: role, content: messageContent };
+    const cuInfo = info && (info.credits_used != null || info.durata_s != null)
+      ? { ...rand, metadata: { credits_used: info.credits_used ?? null, durata_s: info.durata_s ?? null } }
+      : rand;
+    const insereaza = (r) => supabase.from('messages').insert([r]).select().single();
+
+    let { data, error } = await insereaza(cuInfo);
+    // Fără migrarea 011 (coloana metadata lipsește) mesajul se salvează oricum, fără metadate
+    if (error && cuInfo !== rand && (error.code === '42703' || error.code === 'PGRST204')) {
+      ({ data, error } = await insereaza(rand));
+    }
 
     if (error) throw error;
 

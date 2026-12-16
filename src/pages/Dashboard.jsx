@@ -772,7 +772,9 @@ export default function Dashboard() {
       // Regular text message
       return {
         role: m.role,
-        content: m.content
+        content: m.content,
+        credits_used: m.credits_used ?? null,
+        durata_s: m.durata_s ?? null
       };
     });
     setMessages(formatted);
@@ -1161,7 +1163,10 @@ documentText: lastDocumentMessage.documentText,
             durata_s: lastDocumentMessage.durata_s ?? null
           });
         } else if (!isDocumentRequest) {
-          await saveMessage(currentConversationId, 'assistant', fullContent);
+          await saveMessage(currentConversationId, 'assistant', fullContent, null, doneInfo ? {
+            credits_used: doneInfo.credits_used ?? doneInfo.credits_charged ?? null,
+            durata_s: doneInfo.durata_s ?? null,
+          } : null);
         }
       }
     } catch (error) {
