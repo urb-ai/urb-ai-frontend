@@ -3,6 +3,11 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/cad/plan",
+      "missing": [{ "type": "host", "value": "urb-ai-frontend.vercel.app" }],
+      "destination": "https://urb-ai-production.up.railway.app/api/cad/plan"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

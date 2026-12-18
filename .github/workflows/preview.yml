@@ -1,0 +1,27 @@
+name: Preview Planuri DXF
+
+on:
+  push:
+    branches: [feature/planuri-dxf]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: ESLint pe fișierele modificate
+        run: npx eslint src/pages/CadPlans.jsx src/pages/atelier qa
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Test de interfață cu răspuns CAD simulat
+        run: node qa/test-preview.mjs
