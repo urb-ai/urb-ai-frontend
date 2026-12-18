@@ -1,0 +1,19 @@
+.urbcad{font:14px system-ui;color:#193746;background:#eff3f2;height:100dvh;overflow:auto}
+.urbcad header,.urbcad nav,.urbcad-row,.urbcad label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.urbcad header{background:#153747;color:white;padding:18px 4%;gap:24px;font-size:18px}
+.urbcad header small{color:#a1dbd1;letter-spacing:1px;font-size:11px}
+.urbcad main{max-width:1450px;margin:auto;padding:20px 3%;display:grid;grid-template-columns:278px minmax(0,1fr);gap:16px}
+.urbcad aside,.urbcad section{padding:18px;background:white;border:1px solid #d5e0e0;border-radius:12px}
+.urbcad aside{align-self:start}.urbcad h2{font-weight:650;font-size:18px}
+.urbcad p{font-size:13px;line-height:1.55;color:#476275;margin:12px 0}
+.urbcad a{text-decoration:underline;text-underline-offset:3px}
+.urbcad label{justify-content:space-between;margin:9px 0}
+.urbcad label small{display:block;color:#546d7c;font-size:11px}
+.urbcad input{padding:6px;border:1px solid #c7d7da;border-radius:6px;width:78px;background:white;color:#193746}
+.urbcad button{cursor:pointer;background:#edf3f3;color:#193746;border:0;border-radius:6px;padding:10px;font-weight:600;font-size:13px}
+.urbcad button[aria-pressed=true],.urbcad .urbcad-save{background:#11695f;color:white}
+.urbcad .urbcad-save{margin-left:auto}.urbcad-row{margin-top:14px;border-top:1px solid #dce5e5;padding-top:12px}
+.urbcad button:hover{box-shadow:0 0 0 2px #92c3bf}.urbcad img{width:100%;height:62vh;object-fit:contain;display:block;margin:auto}
+.urbcad .urbcad-warn,.urbcad [role=alert]{color:#8e4613;background:#fff2df;padding:10px}
+@media(max-width:840px){.urbcad main{grid-template-columns:1fr}.urbcad aside{grid-row:2}.urbcad img{height:48vh}.urbcad section{padding:10px}}
+.urbcad header a{color:white}

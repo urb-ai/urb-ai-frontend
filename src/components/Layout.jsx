@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useConversationStore } from '../stores/conversationStore';
@@ -112,13 +112,6 @@ export default function Layout({ children, onLoadConversation, onNewChat }) {
 
     loadConversations();
   }, [setConversations]);
-
-  const navItems = [
-    { path: '/app', label: 'Dashboard' },
-    { path: '/proiectanti', label: 'Proiectanți' },
-    { path: '/beneficiari', label: 'Beneficiari' },
-    { path: '/proiecte', label: 'Proiecte' },
-  ];
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f9f9f9', position: 'relative' }}>
@@ -390,6 +383,38 @@ export default function Layout({ children, onLoadConversation, onNewChat }) {
               <polyline points="13 2 13 9 20 9" />
             </svg>
             Documente
+          </button>
+
+          {/* Planuri DXF */}
+          <button
+            onClick={() => navigate('/app/planuri')}
+            style={{
+              background: isActive('/app/planuri') ? 'rgba(0,0,0,0.06)' : 'transparent',
+              border: 'none',
+              padding: '8px 16px',
+              borderRadius: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              cursor: 'pointer',
+              fontSize: '14px',
+              fontWeight: isActive('/app/planuri') ? '500' : '400',
+              color: '#1a1613',
+              fontFamily: '"DM Sans", sans-serif',
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) => {
+              if (!isActive('/app/planuri')) e.currentTarget.style.background = 'rgba(0,0,0,0.04)';
+            }}
+            onMouseLeave={(e) => {
+              if (!isActive('/app/planuri')) e.currentTarget.style.background = 'transparent';
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1a1613" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="1" />
+              <path d="M3 13h7M10 3v6M10 13v8M14 13h7" />
+            </svg>
+            Planuri DXF
           </button>
 
           {/* Memoria - Personal RAG */}

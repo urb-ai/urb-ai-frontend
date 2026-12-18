@@ -8,6 +8,7 @@ import { getSupabase } from './lib/supabase';
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const CadPlans = lazy(() => import('./pages/CadPlans'));
 const Proiectanti = lazy(() => import('./pages/Proiectanti'));
 const Beneficiari = lazy(() => import('./pages/Beneficiari'));
 const Proiecte = lazy(() => import('./pages/Proiecte'));
@@ -341,6 +342,7 @@ export default function App() {
           }
         />
 
+        <Route path="/app/planuri" element={<AuthGuard><CadPlans /></AuthGuard>} />
         {/* Settings */}
         <Route
           path="/app/settings"
