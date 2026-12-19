@@ -49,6 +49,21 @@ function Slider({ label, value, min, max, step, unit, digits = 2, disabled, onAp
   );
 }
 
+const ROOFS = { gable: ['Două ape', 'două ape'], hip: ['Patru ape', 'patru ape'], flat: ['Terasă', 'terasă'] };
+const isFlat = (model) => model.roof.type === 'terasă';
+
+/** Tipul acoperișului: compartimentarea și ceilalți parametri rămân, iar schimbarea este o versiune nouă. */
+function RoofType({ model, busy, onEdit }) {
+  const current = Object.keys(ROOFS).find((k) => ROOFS[k][1] === model.roof.type);
+  return (
+    <label className="at-select">Tip acoperiș
+      <select value={current} disabled={busy} onChange={(e) => onEdit([{ op: 'setRoof', value: e.target.value }])}>
+        {Object.entries(ROOFS).map(([k, [name]]) => <option key={k} value={k}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
 const Rows = ({ rows }) => <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 const two = (v) => v.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const elevation = (v) => (Math.abs(v) < 0.005 ? '±0,00' : `${v > 0 ? '+' : '−'}${two(Math.abs(v))}`);
@@ -63,11 +78,14 @@ export function SummaryPanel({ data, busy, onEdit, onReset, onMore }) {
         <Slider key={l.id} label={`Înălțime ${l.name.toLowerCase()}`} value={l.height} min={2.6} max={4} step={0.05} unit="m" disabled={busy} onApply={(value) => onEdit([{ op: 'setStoreyHeight', levelId: l.id, value }])} />
       ))}
       <Slider label="Termoizolație" value={Math.round(p.insulation * 1000) / 10} min={5} max={30} step={1} digits={0} unit="cm" disabled={busy} onApply={(v) => onEdit([{ op: 'setParameter', key: 'insulation', value: v / 100 }])} />
-      <Slider label="Panta acoperișului" value={p.roofPitch} min={15} max={50} step={1} digits={0} unit="°" disabled={busy} onApply={(value) => onEdit([{ op: 'setParameter', key: 'roofPitch', value }])} />
+      <RoofType model={data.model} busy={busy} onEdit={onEdit} />
+      {isFlat(data.model)
+        ? <Slider label="Înălțime atic" value={Math.round(p.parapet * 1000) / 10} min={15} max={120} step={5} digits={0} unit="cm" disabled={busy} onApply={(v) => onEdit([{ op: 'setParameter', key: 'parapet', value: v / 100 }])} />
+        : <Slider label="Panta acoperișului" value={p.roofPitch} min={15} max={50} step={1} digits={0} unit="°" disabled={busy} onApply={(value) => onEdit([{ op: 'setParameter', key: 'roofPitch', value }])} />}
       <Rows rows={[
         ...levels.map((l) => [`Liber ${l.name.toLowerCase()}`, `${two(l.clearHeight)} m`]),
-        ['Streașină', `${elevation(roof.eaveZ)} m`], ['Coamă', `${elevation(roof.ridgeZ)} m`],
-        ...stairs.map((s) => [`${s.risers} contratrepte`, `${two(s.riser * 100)} cm`]),
+        ...(isFlat(data.model) ? [['Terasă finită', `${elevation(roof.terraceZ)} m`], ['Atic', `${elevation(roof.ridgeZ)} m`]] : [['Streașină', `${elevation(roof.eaveZ)} m`], ['Coamă', `${elevation(roof.ridgeZ)} m`]]),
+        ...stairs.map((s) => [`${stairs.length > 1 ? `${s.from}–${s.to}: ` : ''}${s.risers} contratrepte`, `${two(s.riser * 100)} cm`]),
       ]} />
       <button type="button" className="at-wide" disabled={busy || data.project.head === 1} onClick={onReset}>Revino la versiunea inițială</button>
       <button type="button" className="at-wide" onClick={onMore}>Toți parametrii</button>
@@ -114,8 +132,8 @@ export function ParametersPanel({ data, busy, onEdit, onVariant, onClose }) {
       {field('slab', 'Planșeu')}
       {field('plinth', 'Soclu', 'cm', 5)}
       <h4>Acoperiș</h4>
-      {field('roofPitch', 'Pantă', '°')}
-      {field('eaves', 'Streașină', 'cm', 5)}
+      <RoofType model={data.model} busy={busy} onEdit={onEdit} />
+      {isFlat(data.model) ? field('parapet', 'Înălțime atic', 'cm', 5) : <>{field('roofPitch', 'Pantă', '°')}{field('eaves', 'Streașină', 'cm', 5)}</>}
       {data.model.site && <><h4>Amplasare</h4>{field('setbackFront', 'Retragere față de stradă', 'm', 0.5)}</>}
       {data.project.variants.length > 1 && (
         <>
@@ -226,9 +244,14 @@ export function Inspector({ id, model, places = [], busy, onEdit, onPlace, onClo
         {place && <Placement place={place} places={places} model={model} busy={busy} onPlace={onPlace} />}
       </>
     );
-  } else if (/^(AC|CP|PC|PO|CS)-/.test(id)) {
-    title = id.startsWith('AC') ? 'Învelitoare' : 'Șarpantă propusă';
-    body = (
+  } else if (/^(AC|CP|CC|PC|PO|CS)-/.test(id)) {
+    title = isFlat(model) ? 'Terasă' : id.startsWith('AC') ? 'Învelitoare' : id.startsWith('CC') ? 'Căprior de colț propus' : 'Șarpantă propusă';
+    body = isFlat(model) ? (
+      <>
+        <Field label="Înălțime atic" value={model.parameters.parapet} step={5} disabled={busy} onApply={(value) => onEdit([{ op: 'setParameter', key: 'parapet', value }])} />
+        <small>Straturile terasei sunt schematice și necesită proiect de specialitate.</small>
+      </>
+    ) : (
       <>
         <Field label="Panta" unit="°" value={model.parameters.roofPitch} disabled={busy} onApply={(value) => onEdit([{ op: 'setParameter', key: 'roofPitch', value }])} />
         <small>Necesită dimensionare de specialitate.</small>
