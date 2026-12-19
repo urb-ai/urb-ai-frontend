@@ -1,0 +1,39 @@
+name: Atelier de arhitectură
+
+# Compilează aplicația reală și o verifică în browser cu răspunsuri salvate din motor. Fără secrete, fără producție.
+on:
+  push:
+    branches: [feature/motor-arhitectura]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: atelier
+  cancel-in-progress: true
+
+jobs:
+  interfata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_SUPABASE_URL: https://test.supabase.co
+      VITE_SUPABASE_ANON_KEY: test
+      VITE_API_URL: http://api.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: mkdir -p out && set -o pipefail && npx eslint src/components/atelier src/lib/apiBase.js src/services/previewConversations.js src/pages/CadPlans.jsx src/pages/atelier qa 2>&1 | tee out/eslint.txt
+      - run: set -o pipefail && npm run build 2>&1 | tee out/build.txt
+      - run: npx playwright install --with-deps chromium
+      - run: set -o pipefail && node qa/atelier.mjs out 2>&1 | tee out/test.txt
+      - name: Rezultate pe ramura orfană ci/atelier
+        if: always()
+        run: |
+          echo "${{ github.sha }} ${{ job.status }}" > out/stare.txt
+          cd out && git init -q -b ci/atelier && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Rezultate ${{ github.sha }}"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci/atelier
