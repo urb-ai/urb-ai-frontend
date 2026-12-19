@@ -23,7 +23,7 @@ const exp = Math.floor(Date.now() / 1000) + 36000;
 const session = { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: user.id, exp })}.x`, refresh_token: 'x', token_type: 'bearer', expires_in: 36000, expires_at: exp, user };
 const db = { conversations: [], messages: [] };
 const calls = [], chats = [];
-let current = first, refuse = false;
+let current = first, refuse = false, allowed = false, tests = 0;
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const context = await browser.newContext({ viewport: { width: 1600, height: 950 }, acceptDownloads: true });
@@ -57,6 +57,11 @@ await context.route('http://api.test/**', async (route) => {
       : [{ type: 'generating', message: 'Se analizează tema de arhitectură…' }, { type: 'answer', content: 'Tema conține incompatibilități: 90 m², nu 120 m².' }, { done: true, credits_charged: 1, balance_after: 9998, durata_s: 3 }];
     return route.fulfill({ headers: cors, contentType: 'text/event-stream', body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') });
   }
+  if (path === '/api/architecture/test-theme') {
+    if (r.method() === 'GET') return allowed ? json(route, { available: true, text: THEME }) : json(route, { error: 'Contul nu are acces la mediul de test.' }, 403);
+    tests++;
+    return json(route, { title: 'Casă P+1', text: 'Am generat proiectul din tema de acceptanță.', motor_ms: 5000, files: [{ format: 'arhitectura', filename: 'Casă P+1', projectId: first.project.id, revision: 1 }] });
+  }
   if (path.startsWith('/api/architecture/')) {
     const action = path.split('/')[4];
     if (!action) return json(route, current);
@@ -84,6 +89,28 @@ const box = () => atelier.locator('.at-sheet svg').getAttribute('viewBox');
 const send = async (text) => { await page.getByPlaceholder('Întreabă orice', { exact: false }).last().fill(text); await page.getByRole('button', { name: 'Trimite' }).last().click(); };
 
 try {
+  const start = page.getByRole('button', { name: 'Testează atelierul de arhitectură' });
+  const denied = page.waitForResponse((r) => r.url().endsWith('/test-theme') && r.status() === 403);
+  await page.goto(`${ORIGIN}/app`);
+  await denied;
+  await page.waitForTimeout(300);
+  assert.equal(await start.count(), 0);
+  allowed = true;
+  await page.reload();
+  await start.waitFor();
+  await shot('00-buton-test');
+  await start.click();
+  await button('Parter').waitFor();
+  await atelier.locator('.at-sheet svg').waitFor();
+  assert.deepEqual([tests, chats.length], [1, 0]);
+  await page.getByText('Am generat proiectul din tema de acceptanță.').waitFor();
+  await page.goto(`${ORIGIN}/app?atelier=test`);
+  await button('Parter').waitFor();
+  assert.deepEqual([tests, chats.length], [2, 0]);
+  ok('butonul de test și linkul direct deschid atelierul fără apel la chat; contul nepermis nu vede butonul');
+
+  db.conversations.length = 0;
+  db.messages.length = 0;
   await page.goto(`${ORIGIN}/app`);
   await send(THEME);
   await button('Parter').waitFor();
@@ -95,20 +122,21 @@ try {
   ok('proiectul se deschide automat în panoul din dreapta, fără iframe');
 
   const seen = new Set();
-  for (const [tab, subs] of [['Parter', []], ['Etaj 1', []], ['Acoperiș', []], ['Fațade', ['sud', 'nord', 'est', 'vest']], ['Secțiuni', ['A-A', 'B-B']], ['Amplasare', []]]) {
+  for (const [tab, subs] of [['Planuri', ['Parter', 'Etaj 1']], ['Acoperiș', []], ['Fațade', ['Sud', 'Nord', 'Est', 'Vest']], ['Secțiuni', ['A-A', 'B-B']], ['Amplasare', []]]) {
     await button(tab).click();
     for (const s of subs.length ? subs : [null]) {
       if (s) await button(s).click();
       const svg = await atelier.locator('.at-sheet svg').innerHTML();
       assert.ok(svg.length > 2000, `${tab} ${s}`);
       seen.add(svg.slice(0, 6000) + svg.length);
-      assert.match(await atelier.locator('.at-bar').innerText(), /Scara planșei 1:\d+/);
-      if (s !== 'nord' && s !== 'vest') await shot(`02-${tab}-${s || ''}`.normalize('NFD').replace(/[^\w-]/g, ''));
+      assert.match(await atelier.locator('.at-foot').innerText(), /1:\d+/);
+      if (s !== 'Nord' && s !== 'Vest') await shot(`02-${tab}-${s || ''}`.normalize('NFD').replace(/[^\w-]/g, ''));
     }
   }
   assert.equal(seen.size, 10);
   ok('10 vederi distincte: parter, etaj, acoperiș, patru fațade, două secțiuni, amplasare');
 
+  await button('Planuri').click();
   await button('Parter').click();
   const home = await box();
   const area = await atelier.locator('.at-sheet').boundingBox();
@@ -123,13 +151,21 @@ try {
   assert.equal(await box(), panned);
   await button('Încadrare').click();
   assert.equal(await box(), home);
-  ok('zoom, deplasare, încadrare; cadrul se păstrează între parter și etaj (R019)');
+  await atelier.getByLabel('Detaliu').selectOption({ index: 2 });
+  assert.notEqual(await box(), home);
+  await button('Încadrare').click();
+  ok('zoom, deplasare, încadrare, detaliu; cadrul se păstrează între parter și etaj (R019)');
 
   await button('Parter').click();
   await button('Straturi').click();
-  await atelier.getByLabel('Mobilier').uncheck();
+  const layers = atelier.getByRole('region', { name: 'Straturi' });
+  await layers.getByLabel('Mobilier').uncheck();
   assert.equal(await atelier.locator('[data-layer=MOBILIER]').first().isVisible(), false);
-  await atelier.getByLabel('Mobilier').check();
+  await layers.getByLabel('Mobilier').check();
+  await button('Straturi').click();
+  await atelier.locator('.at-foot').getByLabel('Cote').uncheck();
+  assert.equal(await atelier.locator('[data-layer=COTE]').first().isVisible(), false);
+  await atelier.locator('.at-foot').getByLabel('Cote').check();
   ok('straturile se ascund și se afișează');
 
   const win = first.model.openings.find((o) => o.kind === 'window' && o.levelId === 'P');
@@ -158,7 +194,16 @@ try {
   if (await inspector.isVisible()) await inspector.getByLabel('Închide').click();
   ok('mutarea unui perete despărțitor');
 
-  await button('Parametri').click();
+  const slider = atelier.getByLabel('Glisor înălțime parter');
+  await slider.focus();
+  await slider.press('ArrowRight');
+  await atelier.getByText('Versiunea 2 ·').waitFor();
+  assert.deepEqual(calls.at(-1).ops, [{ op: 'setStoreyHeight', levelId: 'P', value: 3.05 }]);
+  await button('Undo').click();
+  await atelier.getByText('Versiunea 1 ·').waitFor();
+  ok('glisorul de înălțime trimite modificarea la motor');
+
+  await button('Toți parametrii').click();
   const before = await atelier.locator('.at-sheet svg').innerHTML();
   const field = atelier.getByLabel('Termoizolație', { exact: true });
   assert.equal(await field.inputValue(), '10');
@@ -201,13 +246,17 @@ try {
   await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await page.mouse.down(); await page.mouse.move(c.x + c.width / 2 + 180, c.y + c.height / 2 + 10, { steps: 6 }); await page.mouse.up();
   await page.waitForTimeout(800);
   assert.ok(!full.equals(await atelier.locator('.at-3d canvas').screenshot()));
-  await button('Acoperiș', true).last().click();
-  await button(first.model.levels[1].name).last().click();
+  await button('NV').click();
+  await page.waitForTimeout(500);
+  await shot('05b-model-3d-nv');
+  await button('SE').click();
+  await atelier.locator('.at-foot').getByLabel('Acoperiș').uncheck();
+  await atelier.locator('.at-foot').getByLabel(first.model.levels[1].name).uncheck();
   await page.waitForTimeout(800);
   await shot('06-model-3d-parter');
   ok('modelul 3D se rotește, acoperișul și etajul se pot ascunde');
 
-  await atelier.getByRole('button', { name: /^Verificări/ }).click();
+  await atelier.getByRole('button', { name: /^Reguli/ }).click();
   assert.equal(await atelier.locator('.at-rule').count(), 26);
   await shot('07-verificari');
   ok('cele 26 de reguli cu statusurile lor');
@@ -219,8 +268,9 @@ try {
   await shot('08-export');
   ok('export separat pe planșă');
 
+  await button('Planuri').click();
   await button('Parter').click();
-  await button('Ecran complet').click();
+  await button('Extinde').click();
   await page.waitForTimeout(200);
   assert.equal((await atelier.boundingBox()).width, 1600);
   await shot('09-ecran-complet');

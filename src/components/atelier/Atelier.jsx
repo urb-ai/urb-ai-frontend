@@ -1,18 +1,29 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Plan from './Plan';
 import { act, download, openProject } from './api';
-import { ChecksPanel, ExportPanel, Inspector, ParametersPanel, VersionsPanel } from './panels';
+import { ChecksPanel, ExportPanel, Inspector, ParametersPanel, SummaryPanel, VersionsPanel } from './panels';
 import './atelier.css';
 
 const Model3D = lazy(() => import('./Model3D'));
 const meters = (v) => String(v).replace('.', ',');
+const QUICK = { Cote: ['COTE', 'NIVELURI'], Axe: ['AXE'], Texte: ['TEXT'], Mobilier: ['MOBILIER', 'SANITARE'], Zone: ['ZONE'] };
+const short = (v) => v.title.replace(/^(Plan|Fațada|Secțiunea) /, '').replace(/^./, (c) => c.toUpperCase());
+
+/** Detaliile pe care se poate încadra planșa: numai elemente prezente în ea. */
+function details(view, model) {
+  let list = [];
+  if (view.kind === 'plan') list = model.rooms.filter((r) => !r.void).map((r) => [r.id, r.name]);
+  else if (view.kind === 'facade') list = model.openings.filter((o) => o.exterior).map((o) => [o.id, `${o.mark} · ${model.levels.find((l) => l.id === o.levelId).name}`]);
+  else if (view.kind === 'section') list = [...model.stairs.map((x) => [x.id, 'Scara']), ['AC-1-A', 'Acoperiș']];
+  return list.filter(([id]) => view.svg.includes(`<path data-id="${id}"`));
+}
 
 /** Atelierul proiectului: toate vederile provin din același model, iar modificările sunt calculate de motor, fără AI. */
 export default function Atelier({ file, onClose }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
-  const [tab, setTab] = useState(file.architectureExport ? 'export' : 'plan-P');
+  const [tab, setTab] = useState(file.architectureExport ? 'export' : 'planuri');
   const [sub, setSub] = useState({});
   const [drawer, setDrawer] = useState(null); // 'parametri' | 'versiuni' | 'straturi'
   const [selected, setSelected] = useState(null);
@@ -20,6 +31,7 @@ export default function Atelier({ file, onClose }) {
   const [full, setFull] = useState(false);
   const [notice, setNotice] = useState('');
   const frames = useRef({});
+  const control = useRef(null);
 
   const load = useCallback(async (signal) => {
     try {
@@ -83,23 +95,25 @@ export default function Atelier({ file, onClose }) {
     if (!data) return [];
     const of = (kind) => data.views.filter((v) => v.kind === kind);
     return [
-      ...of('plan').map((v) => [v.id, v.title.replace(/^Plan /, '').replace(/^./, (c) => c.toUpperCase()), [v]]),
-      ['acoperis', 'Acoperiș', of('roof')],
+      ['planuri', 'Planuri', of('plan')],
       ['fatade', 'Fațade', of('facade')],
       ['sectiuni', 'Secțiuni', of('section')],
-      ...(of('site').length ? [['amplasare', 'Amplasare', of('site')]] : []),
+      ['acoperis', 'Acoperiș', of('roof')],
       ['3d', 'Model 3D'],
-      ['verificari', 'Verificări'],
-      ['export', 'Export'],
+      ...(of('site').length ? [['amplasare', 'Amplasare', of('site')]] : []),
     ];
   }, [data]);
   const sheets = tabs.find(([id]) => id === tab)?.[2];
   const view = sheets && (sheets.find((v) => v.id === sub[tab]) || sheets[0]);
+  const focusable = view ? details(view, data.model) : [];
+  const quick = view ? Object.entries(QUICK).filter(([, ls]) => ls.some((l) => view.layers.includes(l))) : [];
+  const open = (id) => { setTab(id); setError(''); };
   const counts = data?.model.validation.counts;
   const toggle = (name) => setDrawer(drawer === name ? null : name);
 
   const showElement = (id) => {
-    setTab(id.includes('-E1-') && data.views.some((v) => v.id === 'plan-E1') ? 'plan-E1' : 'plan-P');
+    setTab('planuri');
+    setSub({ ...sub, planuri: id.includes('-E1-') && data.views.some((v) => v.id === 'plan-E1') ? 'plan-E1' : 'plan-P' });
     setSelected(id);
   };
   const save = async (format, v) => {
@@ -117,24 +131,26 @@ export default function Atelier({ file, onClose }) {
   return (
     <aside className={full ? 'atelier at-full' : 'atelier'} aria-label="Atelier de arhitectură">
       <header>
+        <b className="at-brand">Urb<span>AI</span></b>
         <div className="at-title">
           <strong>{data?.project.title || file.title || 'Proiect de arhitectură'}</strong>
           <small>{data ? `Versiunea ${head} · ${meters(data.model.building.width)} × ${meters(data.model.building.depth)} m · ${data.model.project.heightRegime}` : 'Se deschide proiectul…'}</small>
         </div>
+        {data && (
+          <button type="button" aria-pressed={tab === 'verificari'} onClick={() => open('verificari')}>
+            Reguli · {data.model.validation.rules.length}
+            {counts.error + counts.warning > 0 && <em className={counts.error ? 'at-error' : 'at-warning'} title="De verificat">{counts.error + counts.warning}</em>}
+          </button>
+        )}
         <button type="button" disabled={!data?.project.canUndo || !!busy} onClick={() => run('undo')} title="Anulează (Ctrl+Z)">Undo</button>
         <button type="button" disabled={!data?.project.canRedo || !!busy} onClick={() => run('redo')} title="Refă (Ctrl+Shift+Z)">Redo</button>
         <button type="button" disabled={!data} aria-pressed={drawer === 'versiuni'} onClick={() => toggle('versiuni')}>Versiuni</button>
-        <button type="button" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Restrânge' : 'Ecran complet'}</button>
+        <button type="button" className="at-accent" disabled={!data} aria-pressed={tab === 'export'} onClick={() => open('export')}>Export</button>
         <button type="button" onClick={onClose} aria-label="Închide atelierul">✕</button>
       </header>
       {data && (
         <nav aria-label="Vederi">
-          {tabs.map(([id, name]) => (
-            <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); setError(''); }}>
-              {name}
-              {id === 'verificari' && counts.error + counts.warning > 0 && <em className={counts.error ? 'at-error' : 'at-warning'}>{counts.error + counts.warning}</em>}
-            </button>
-          ))}
+          {tabs.map(([id, name]) => <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>{name}</button>)}
         </nav>
       )}
       {error && (
@@ -151,18 +167,39 @@ export default function Atelier({ file, onClose }) {
             {(view || tab === '3d') && (
               <div className="at-bar">
                 {sheets?.length > 1 && sheets.map((v) => (
-                  <button key={v.id} type="button" aria-pressed={view.id === v.id} onClick={() => setSub({ ...sub, [tab]: v.id })}>{v.title.replace(/^(Fațada|Secțiunea) /, '')}</button>
+                  <button key={v.id} type="button" aria-pressed={view.id === v.id} onClick={() => setSub({ ...sub, [tab]: v.id })}>{short(v)}</button>
                 ))}
-                {view && <span>Scara planșei 1:{view.scale}</span>}
+                {tab === '3d' && ['SE', 'NV', 'Sud', 'Nord', 'Vest', 'Est'].map((v) => <button key={v} type="button" onClick={() => control.current?.look(v)}>{v}</button>)}
                 <i />
-                {view && <button type="button" aria-pressed={drawer === 'straturi'} onClick={() => toggle('straturi')}>Straturi</button>}
-                <button type="button" aria-pressed={drawer === 'parametri'} onClick={() => toggle('parametri')}>Parametri</button>
+                {focusable.length > 0 && (
+                  <select aria-label="Detaliu" value="" onChange={(e) => control.current?.focus(e.target.value)}>
+                    <option value="" disabled>Detalii</option>
+                    {focusable.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                  </select>
+                )}
+                <button type="button" onClick={() => control.current?.zoom(1 / 1.35)} aria-label="Micșorează">−</button>
+                <button type="button" onClick={() => control.current?.fit()}>Încadrare</button>
+                <button type="button" onClick={() => control.current?.zoom(1.35)} aria-label="Mărește">+</button>
+                <button type="button" aria-pressed={full} onClick={() => setFull(!full)}>{full ? 'Restrânge' : 'Extinde'}</button>
               </div>
             )}
-            {view && <Plan view={view} frames={frames} hidden={hidden} selected={selected} onSelect={setSelected} />}
+            {view && <Plan view={view} frames={frames} hidden={hidden} selected={selected} onSelect={setSelected} control={control} />}
+            {view && (
+              <footer className="at-foot">
+                <strong>{view.title} · 1:{view.scale}</strong>
+                <div>
+                  {quick.map(([name, ls]) => {
+                    const on = !ls.every((x) => hidden.includes(x));
+                    return <label key={name}><input type="checkbox" checked={on} onChange={() => setHidden(on ? [...hidden, ...ls] : hidden.filter((x) => !ls.includes(x)))} />{name}</label>;
+                  })}
+                  <button type="button" aria-pressed={drawer === 'straturi'} onClick={() => toggle('straturi')}>Straturi</button>
+                </div>
+                <span>Cote în metri · clic pe element pentru modificare</span>
+              </footer>
+            )}
             {tab === '3d' && (
               <Suspense fallback={<p className="at-message">Se încarcă modelul 3D…</p>}>
-                <Model3D project={data.project} levels={data.model.levels} terrain={data.model.building.terrain} selected={selected} onSelect={setSelected} />
+                <Model3D project={data.project} levels={data.model.levels} terrain={data.model.building.terrain} height={data.model.roof.ridgeZ} selected={selected} onSelect={setSelected} control={control} />
               </Suspense>
             )}
             {tab === 'verificari' && <ChecksPanel validation={data.model.validation} onElement={showElement} />}
@@ -172,6 +209,9 @@ export default function Atelier({ file, onClose }) {
             )}
             {busy && <div className="at-busy" role="status">{busy}</div>}
           </div>
+          {!(drawer === 'straturi' ? view : drawer) && (
+            <SummaryPanel key={head} data={data} busy={!!busy} onEdit={edit} onReset={() => run('restore', { revision: 1 }, 'Se deschide versiunea inițială…')} onMore={() => setDrawer('parametri')} />
+          )}
           {drawer === 'parametri' && (
             <ParametersPanel key={head} data={data} busy={!!busy} onEdit={edit} onVariant={(index) => run('variant', { index }, 'Se schimbă compartimentarea…')} onClose={() => setDrawer(null)} />
           )}

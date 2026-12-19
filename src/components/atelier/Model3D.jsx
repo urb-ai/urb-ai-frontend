@@ -1,13 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { exportBlob } from './api';
 
+// direcția camerei: x spre est, z spre sud
+const VIEWS = { SE: [0.62, 0.42, 1], NV: [-0.62, 0.42, -1], Sud: [0, 0.12, 1], Nord: [0, 0.12, -1], Vest: [-1, 0.12, 0], Est: [1, 0.12, 0] };
+// rândurile de țiglă sunt calculate din geometrie, fără imagini
+const tiles = (shader) => {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.72, 1.08, smoothstep(0.0, 0.3, fract(vLocal.y / 0.2)));');
+};
+
 const ROOF = ['roof', 'rafter', 'purlin', 'post'];
 const isRoof = (d) => ROOF.includes(d.category) || d.id === 'T-POD' || String(d.id).startsWith('W-POD');
 
-export default function Model3D({ project, levels, terrain, selected, onSelect }) {
+export default function Model3D({ project, levels, terrain, height, selected, onSelect, control }) {
   const host = useRef(null), world = useRef(null), choose = useRef(onSelect);
   const [status, setStatus] = useState('Se încarcă modelul 3D…');
   const [off, setOff] = useState([]);
@@ -28,7 +37,8 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
     renderer.shadowMap.autoUpdate = false;
     el.append(renderer.domElement);
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#e9eff1');
+    scene.background = new THREE.Color('#edf3f3');
+    scene.fog = new THREE.Fog('#edf3f3', 42, 85);
     const sun = new THREE.DirectionalLight('#fff4e0', 2.4);
     sun.position.set(9, 16, 12);
     sun.castShadow = true;
@@ -36,17 +46,15 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 60 });
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: '#cdd8c0' }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: '#dbe3da' }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(new THREE.HemisphereLight('#ffffff', '#b7b09f', 1.6), sun, ground);
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
-    camera.position.set(14, 10, 18);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 3, 0);
     controls.maxPolarAngle = Math.PI * 0.495;
     controls.enableDamping = true;
-    controls.maxDistance = 70;
+    controls.maxDistance = 42;
     // se desenează numai când se schimbă ceva: camera, geometria, selecția sau vizibilitatea
     let queued = 0;
     const draw = () => {
@@ -79,7 +87,7 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
     };
     renderer.domElement.addEventListener('pointerdown', down);
     renderer.domElement.addEventListener('pointerup', up);
-    world.current = { scene, ground, root: null, redraw: () => { renderer.shadowMap.needsUpdate = true; draw(); } };
+    world.current = { scene, ground, camera, controls, draw, root: null, redraw: () => { renderer.shadowMap.needsUpdate = true; draw(); } };
     return () => {
       observer.disconnect();
       cancelAnimationFrame(queued);
@@ -90,6 +98,26 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
       world.current = null;
     };
   }, []);
+
+  const look = (name = 'SE') => {
+    const w = world.current;
+    if (!w) return;
+    w.controls.target.set(0, (height + terrain) / 2 - 0.3, 0);
+    w.camera.position.copy(w.controls.target).add(new THREE.Vector3(...VIEWS[name]).normalize().multiplyScalar(height * 2.35));
+    w.controls.update();
+    w.draw();
+  };
+  const zoom = (f) => {
+    const w = world.current;
+    if (!w) return;
+    w.camera.position.sub(w.controls.target).multiplyScalar(1 / f).clampLength(4, w.controls.maxDistance).add(w.controls.target);
+    w.controls.update();
+    w.draw();
+  };
+  useImperativeHandle(control, () => ({ look, zoom, fit: () => look('SE') }));
+  // cadrul inițial; la modificări camera rămâne pe loc
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { look('SE'); }, []);
 
   // la fiecare versiune nouă se schimbă numai geometria; camera rămâne pe loc
   useEffect(() => {
@@ -102,6 +130,14 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
         const { scene: root } = await new GLTFLoader().parseAsync(data, '');
         if (ctrl.signal.aborted || !world.current) return;
         root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+        const meshes = [];
+        root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+        for (const o of meshes) {
+          if (o.userData.category === 'roof') o.material.onBeforeCompile = tiles;
+          const lines = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), new THREE.LineBasicMaterial({ color: '#2d3b3f', transparent: true, opacity: 0.38 }));
+          lines.raycast = () => {}; // muchiile nu se selectează
+          o.add(lines);
+        }
         if (w.root) { w.scene.remove(w.root); w.root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
         w.root = root;
         w.scene.add(root);
@@ -130,11 +166,17 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
   const toggle = (k) => setOff((list) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]));
   const parts = [['roof', 'Acoperiș'], ...[...levels].reverse().map((l) => [l.id, l.name]), ['insulation', 'Termoizolație']];
   return (
+    <>
     <div className="at-plan">
       {/* canvasul este adăugat de three.js: React nu are copii în acest element */}
       <div ref={host} className="at-3d" />
       {status && <p role="status" className="at-3d-status">{status}</p>}
-      <div className="at-zoom at-parts">{parts.map(([k, name]) => <button key={k} type="button" aria-pressed={!off.includes(k)} onClick={() => toggle(k)}>{name}</button>)}</div>
     </div>
+    <footer className="at-foot">
+      <strong>Model 3D</strong>
+      <div>{parts.map(([k, name]) => <label key={k}><input type="checkbox" checked={!off.includes(k)} onChange={() => toggle(k)} />{name}</label>)}</div>
+      <span>Trage pentru rotire · rotiță pentru zoom</span>
+    </footer>
+    </>
   );
 }

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 /** Planșă SVG interactivă: zoom la cursor, deplasare, straturi, selecție. Cadrul se păstrează între vederi de același tip (R019). */
-export default function Plan({ view, frames, hidden, selected, onSelect }) {
+export default function Plan({ view, frames, hidden, selected, onSelect, control }) {
   const host = useRef(null);
   const drag = useRef(new Map());
   const moved = useRef(false);
@@ -43,6 +43,18 @@ export default function Plan({ view, frames, hidden, selected, onSelect }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, apply]);
   const fit = () => { delete frames.current[key]; apply(home()); };
+
+  // cadrul unui detaliu: conturul tuturor formelor cu același identificator
+  const focus = (id) => {
+    const boxes = [...svg().querySelectorAll(`path[data-id="${CSS.escape(id)}"]`)].map((n) => n.getBBox());
+    if (!boxes.length) return;
+    const x = Math.min(...boxes.map((b) => b.x)), y = Math.min(...boxes.map((b) => b.y));
+    const w = Math.max(...boxes.map((b) => b.x + b.width)) - x, h = Math.max(...boxes.map((b) => b.y + b.height)) - y;
+    const base = home(), m = 12, W = Math.max(w + 2 * m, ((h + 2 * m) * base[2]) / base[3], base[2] / 6), H = (W * base[3]) / base[2];
+    frames.current[key] = [x + w / 2 - W / 2, y + h / 2 - H / 2, W, H];
+    apply(frames.current[key]);
+  };
+  useImperativeHandle(control, () => ({ zoom, fit, focus }));
 
   useEffect(() => {
     const el = host.current;
@@ -91,11 +103,6 @@ export default function Plan({ view, frames, hidden, selected, onSelect }) {
     <div className="at-plan">
       <div ref={host} className="at-sheet" role="img" aria-label={`${view.title}, scara 1:${view.scale}`} tabIndex={0} onKeyDown={keys}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click} dangerouslySetInnerHTML={{ __html: view.svg }} />
-      <div className="at-zoom">
-        <button type="button" onClick={() => zoom(1.4)} aria-label="Mărește">+</button>
-        <button type="button" onClick={() => zoom(1 / 1.4)} aria-label="Micșorează">−</button>
-        <button type="button" onClick={fit}>Încadrare</button>
-      </div>
     </div>
   );
 }

@@ -36,6 +36,52 @@ function Field({ label, value, unit = 'cm', step, onApply, disabled }) {
   );
 }
 
+/** Glisor: valoarea se vede imediat, iar motorul recalculează la eliberare. */
+function Slider({ label, value, min, max, step, unit, digits = 2, disabled, onApply }) {
+  const [draft, setDraft] = useState(value);
+  const commit = async () => { if (Math.abs(draft - value) > 1e-6 && !await onApply(draft)) setDraft(value); };
+  return (
+    <label className="at-slider">
+      <span>{label}<b>{draft.toLocaleString('ro-RO', { minimumFractionDigits: digits, maximumFractionDigits: digits })} {unit}</b></span>
+      <input type="range" aria-label={`Glisor ${label.toLowerCase()}`} min={min} max={max} step={step} value={draft} disabled={disabled}
+        onChange={(e) => setDraft(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} />
+    </label>
+  );
+}
+
+const Rows = ({ rows }) => <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+const two = (v) => v.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const elevation = (v) => (Math.abs(v) < 0.005 ? '±0,00' : `${v > 0 ? '+' : '−'}${two(Math.abs(v))}`);
+
+export function SummaryPanel({ data, busy, onEdit, onReset, onMore }) {
+  const { parameters: p, levels, roof, areas, stairs, building, project } = data.model;
+  return (
+    <section className="at-drawer at-summary" aria-label="Volumetrie">
+      <h4>Volumetrie</h4>
+      <h3>{project.title}</h3>
+      {levels.map((l) => (
+        <Slider key={l.id} label={`Înălțime ${l.name.toLowerCase()}`} value={l.height} min={2.6} max={4} step={0.05} unit="m" disabled={busy} onApply={(value) => onEdit([{ op: 'setStoreyHeight', levelId: l.id, value }])} />
+      ))}
+      <Slider label="Termoizolație" value={Math.round(p.insulation * 1000) / 10} min={5} max={30} step={1} digits={0} unit="cm" disabled={busy} onApply={(v) => onEdit([{ op: 'setParameter', key: 'insulation', value: v / 100 }])} />
+      <Slider label="Panta acoperișului" value={p.roofPitch} min={15} max={50} step={1} digits={0} unit="°" disabled={busy} onApply={(value) => onEdit([{ op: 'setParameter', key: 'roofPitch', value }])} />
+      <Rows rows={[
+        ...levels.map((l) => [`Liber ${l.name.toLowerCase()}`, `${two(l.clearHeight)} m`]),
+        ['Streașină', `${elevation(roof.eaveZ)} m`], ['Coamă', `${elevation(roof.ridgeZ)} m`],
+        ...stairs.map((s) => [`${s.risers} contratrepte`, `${two(s.riser * 100)} cm`]),
+      ]} />
+      <button type="button" className="at-wide" disabled={busy || data.project.head === 1} onClick={onReset}>Revino la versiunea inițială</button>
+      <button type="button" className="at-wide" onClick={onMore}>Toți parametrii</button>
+      <hr />
+      <h4>Program</h4>
+      <Rows rows={[
+        ['Gabarit', `${fmt(building.width)} × ${fmt(building.depth)} m`], ['Construit pe nivel', `${fmt(areas.footprint)} m²`], ['Desfășurat', `${fmt(areas.gross)} m²`], ['Util', `${fmt(areas.useful, 1)} m²`],
+        ...(areas.pot != null ? [['POT / CUT', `${fmt(areas.pot, 1)}% / ${fmt(areas.cut)}`]] : []),
+      ]} />
+      <p className="at-info">Studiu de compartimentare. Modificările se recalculează în toate vederile, fără credite. Structura, fundațiile și scara sunt propuneri și cer verificări de specialitate.</p>
+    </section>
+  );
+}
+
 const Close = ({ onClose }) => <button type="button" onClick={onClose} aria-label="Închide">✕</button>;
 
 export function ParametersPanel({ data, busy, onEdit, onVariant, onClose }) {
