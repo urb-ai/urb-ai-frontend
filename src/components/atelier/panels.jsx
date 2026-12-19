@@ -266,7 +266,7 @@ export function ChecksPanel({ validation, onElement }) {
               <li key={c.id}>
                 <span className={`at-dot at-${c.status}`} title={CHECK_STATUS[c.status]} />
                 <span>
-                  <span className="at-sr">{CHECK_STATUS[c.status]}: </span>{c.message}
+                  <span className="at-sr">{CHECK_STATUS[c.status]}: </span>{c.message}{c.ua3?.length > 0 && <small> ({c.ua3.join(', ')})</small>}
                   {c.elements.filter((e) => /^(W|F|D|R)-/.test(e)).slice(0, 6).map((e) => <button key={e} type="button" onClick={() => onElement(e)}>{e}</button>)}
                 </span>
               </li>
