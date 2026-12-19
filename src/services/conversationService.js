@@ -1,7 +1,10 @@
 import { getSupabase } from '../lib/supabase';
+import { isPreview } from '../lib/apiBase';
+import { previewConversations as local } from './previewConversations';
 
 // Get all conversations for current user, ordered by most recent
 export async function getConversations() {
+  if (isPreview) return local.list();
   try {
     const supabase = getSupabase();
     const { data: { user } } = await supabase.auth.getUser();
@@ -23,6 +26,7 @@ export async function getConversations() {
 
 // Create new conversation with title
 export async function createConversation(title) {
+  if (isPreview) return local.create(title);
   try {
     const supabase = getSupabase();
     const { data: { user } } = await supabase.auth.getUser();
@@ -49,6 +53,7 @@ export async function createConversation(title) {
 
 // Update conversation title
 export async function updateConversationTitle(conversationId, newTitle) {
+  if (isPreview) return local.rename(conversationId, newTitle);
   try {
     const supabase = getSupabase();
     const { data, error } = await supabase
@@ -68,6 +73,7 @@ export async function updateConversationTitle(conversationId, newTitle) {
 
 // Delete conversation (cascades to messages)
 export async function deleteConversation(conversationId) {
+  if (isPreview) return local.remove(conversationId);
   try {
     const supabase = getSupabase();
     const { error } = await supabase
@@ -86,9 +92,8 @@ export async function deleteConversation(conversationId) {
 // Get all messages for a conversation
 export async function getMessages(conversationId) {
   try {
-    const supabase = getSupabase();
     // metadata (creditele și durata răspunsului) există după migrarea 011; fără ea se citește ca înainte
-    const citeste = (coloane) => supabase
+    const citeste = (coloane) => isPreview ? { data: local.messages(conversationId) } : getSupabase()
       .from('messages')
       .select(coloane)
       .eq('conversation_id', conversationId)
@@ -143,8 +148,6 @@ export async function getMessages(conversationId) {
 // `info` (opțional): { credits_used, durata_s } pentru răspunsurile AI, salvate în messages.metadata
 export async function saveMessage(conversationId, role, content, metadata = null, info = null) {
   try {
-    const supabase = getSupabase();
-
     // If metadata exists, save as document type with metadata
     let messageContent = content;
     if (metadata) {
@@ -166,6 +169,8 @@ export async function saveMessage(conversationId, role, content, metadata = null
     const cuInfo = info && (info.credits_used != null || info.durata_s != null)
       ? { ...rand, metadata: { credits_used: info.credits_used ?? null, durata_s: info.durata_s ?? null } }
       : rand;
+    if (isPreview) return local.add(conversationId, cuInfo);
+    const supabase = getSupabase();
     const insereaza = (r) => supabase.from('messages').insert([r]).select().single();
 
     let { data, error } = await insereaza(cuInfo);
