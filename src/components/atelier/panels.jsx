@@ -26,7 +26,7 @@ function Field({ label, value, unit = 'cm', step, onApply, disabled }) {
     <div className="at-field">
       <label>{label}
         <span>
-          <input type="text" inputMode="decimal" value={text} disabled={disabled} onChange={(e) => setText(e.target.value)}
+          <input type="text" inputMode="decimal" aria-label={label} value={text} disabled={disabled} onChange={(e) => setText(e.target.value)}
             onBlur={() => apply(text)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /> {unit}
         </span>
       </label>
