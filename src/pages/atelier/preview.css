@@ -1,0 +1,14 @@
+.urbcad .ua-preview nav{padding:10px 4%;background:white}
+.urbcad .ua-preview iframe{width:100%;height:calc(100dvh - 163px);min-height:510px;border:0}
+.urbcad .ua-preview iframe:not([hidden]){display:block}
+.ua-caption{padding:8px 4%;color:#526372;font-size:13px}
+.ua-live{display:flex;flex-direction:column;height:67vh;min-height:350px;background:white}
+.ua-live nav{padding:9px 0}
+.ua-live.ua-full{position:fixed;inset:0;height:100dvh;padding:14px;z-index:9999}
+.ua-sheet{overflow:auto;cursor:grab;flex:1;min-height:0}
+.ua-sheet:active{cursor:grabbing}
+.urbcad .ua-review{margin:auto;padding:20px;border:0;border-radius:12px;width:min(740px,95vw);max-height:85dvh;color:#193746;background:white}
+.ua-review::backdrop{background:#102e3988}
+.ua-review summary{padding:10px 0;cursor:pointer;font-weight:600}
+.ua-review details{border-bottom:1px solid #d5e0e0}
+.ua-review>div{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-20px;background:white;padding:8px 0}

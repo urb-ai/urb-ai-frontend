@@ -1,9 +1,13 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {getAccessToken} from '../api/client';
+import {PreviewTabs,LiveDrawing} from './atelier/Preview';
 import './CadPlans.css';
 
-const api=(import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/,'');
+// Pe domeniile Vercel Preview cererea trece prin proxy-ul din vercel.json; CORS-ul backendului admite doar domeniul live.
+const host=window.location.hostname;
+const isPreview=host.endsWith('.vercel.app')&&host!=='urb-ai-frontend.vercel.app';
+const api=isPreview?'':(import.meta.env.VITE_API_URL || 'http://localhost:3001').replace(/\/$/,'');
 const tabs={R:'Referințe ResPlan',P:'Parter',E:'Etaj',U:'Amplasare'};
 const fields={
  width:['Lățime',13,8,25],depth:['Adâncime',10,8,25],beds:['Dormitoare',3,1,5],baths:['Băi',2,1,4],
@@ -25,6 +29,8 @@ async function post(body,signal){
  return response;
 }
 export default function CadPlans(){
+ const [mode,setMode]=useState('cad');
+ const [scale,zoom]=useState(1),placeRef=useRef([0,0]);
  const [sheet,tab]=useState('R'),[rank,choose]=useState(0);
  const [p,edit]=useState(defaults),[ref,editRef]=useState(defaults);
  const [last,show]=useState(null),[error,say]=useState(''),[busy,setBusy]=useState(false);
@@ -35,6 +41,7 @@ export default function CadPlans(){
  const request=JSON.stringify({sheet,params});
  const result=last?.request===request?last:null;
  useEffect(()=>{
+   if(mode!=='cad')return;
    const ctrl=new AbortController();
    const timer=setTimeout(async()=>{
      try{
@@ -43,7 +50,12 @@ export default function CadPlans(){
      }catch(e){if(!ctrl.signal.aborted){show(null);say(e.message)}}
    },400);
    return ()=>{clearTimeout(timer);ctrl.abort()};
- },[request]);
+ },[request,mode]);
+ // R019: parterul și etajul au același gabarit, deci încadrarea se păstrează la comutare.
+ function open(id){
+   if(![sheet,id].every(x=>x==='P'||x==='E')){zoom(1);placeRef.current=[0,0]}
+   tab(id);say('');
+ }
  async function download(){
    setBusy(true);say('');
    try{
@@ -57,7 +69,8 @@ export default function CadPlans(){
  }
  return <div className="urbcad">
  <header><Link to="/app">← UrbAI</Link><strong>Planuri DXF</strong><small>STUDIU · BETA</small></header>
- <main><aside>
+ <PreviewTabs mode={mode} setMode={setMode}/>
+ {mode==='cad'&&<main><aside>
  <h2>{isRef?'Caută o distribuție':'Locuință P+1'}</h2>
  <p>{isRef?'Se caută până la trei planuri cu numărul de camere cerut și proporții apropiate. Conturul de încadrare este exprimat în metri.':'Model cu distribuție fixă. Dimensiunile sunt comune pentru parter, etaj și amplasare. Acces din sud.'}</p>
  {keys.map(k=>{
@@ -71,7 +84,7 @@ export default function CadPlans(){
  <button onClick={()=>{(isRef?editRef:edit)(defaults);choose(0);say('')}}>Restabilește exemplul</button>
  {isRef?<p>Geometrii adaptate din <a href="https://github.com/m-agour/ResPlan">ResPlan</a> · M. N. Abouagour și colab. · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Referințele sunt independente de exemplul P+1.</p>:<p>Retragerile și terenul sunt ipoteze editabile. Scara interioară este schematică.</p>}
  </aside><section>
- <nav>{Object.entries(tabs).map(([id,title])=><button key={id} onClick={()=>{tab(id);say('')}} aria-pressed={sheet===id}>{title}</button>)}</nav>
+ <nav>{Object.entries(tabs).map(([id,title])=><button key={id} onClick={()=>open(id)} aria-pressed={sheet===id}>{title}</button>)}</nav>
  {error&&<p role="alert">{error}</p>}
  {!result&&!error&&<p role="status">Se calculează planul…</p>}
  {result&&<>
@@ -79,10 +92,10 @@ export default function CadPlans(){
  {isRef?result.variants.map((id,i)=><button key={id} onClick={()=>choose(i)} aria-pressed={rank===i}>Varianta {i+1} · #{id}</button>):<strong>Sc {fmt(result.stats.area)} m² · Sd {fmt(result.stats.gross)} m² · POT {fmt(result.stats.pot)}% · CUT {fmt(result.stats.cut)}</strong>}
  <button className="urbcad-save" disabled={busy} onClick={download}>{busy?'Export…':'Descarcă DXF'}</button>
  </div>
- <img src={'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(result.svg)} alt={'Plan cotat · '+tabs[sheet]}/>
+ <LiveDrawing key={request} result={result} title={tabs[sheet]} params={params} scale={scale} zoom={zoom} placeRef={placeRef}/>
  {result.warnings.map(t=><p className="urbcad-warn" key={t}>{t}</p>)}
  {result.rooms?.length>0&&<p>{result.rooms.map(r=>r.name+' '+fmt(r.area)+' m²').join(' · ')}</p>}
  </>}
  <p>DXF R2010 în metri, fără cartuș. Studiu orientativ, fără verificare pentru autorizare sau execuție.</p>
- </section></main></div>
+ </section></main>}</div>
 }
