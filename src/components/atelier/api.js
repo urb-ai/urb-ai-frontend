@@ -18,8 +18,6 @@ async function request(path, body, signal) {
 }
 
 export const openProject = async (id, signal) => (await request(id, null, signal)).json();
-export const testTheme = async (signal) => (await request('test-theme', null, signal)).json();
-export const runTestTheme = async () => (await request('test-theme', {})).json();
 export const act = async (id, action, body = {}) => (await request(`${id}/${action}`, body)).json();
 export const exportBlob = async (id, format, views, signal) => (await request(`${id}/export`, { format, views }, signal)).blob();
 

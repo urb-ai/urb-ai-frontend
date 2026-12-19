@@ -14,8 +14,6 @@ import { useCreditsStore } from '../stores/creditsStore';
 import MessageModelBadge from '../components/MessageModelBadge';
 import InsufficientCreditsBanner from '../components/InsufficientCreditsBanner';
 import FileCard, { sameFile } from '../components/FileCard';
-import TestButton from '../components/atelier/TestButton';
-import { runTestTheme } from '../components/atelier/api';
 import FilePreviewPanel, { panelWidth } from '../components/FilePreviewPanel';
 
 // ChatBar — Claude-style chat input (shared by empty-state + fixed-bottom).
@@ -827,34 +825,6 @@ export default function Dashboard() {
     return null;
   };
 
-  // Numai în Preview: tema de acceptanță merge direct la motorul geometric, fără AI
-  const handleTestAtelier = async (theme) => {
-    if (loadingChat) return;
-    setLoadingChat(true);
-    const t0 = Date.now();
-    const request = { id: t0, role: 'user', content: theme.text };
-    setMessages([request, { id: t0 + 1, role: 'assistant', type: 'thinking', content: 'Se generează compartimentarea, planșele și modelul 3D…' }]);
-    try {
-      const r = await runTestTheme();
-      const documentInfo = { documentType: 'arhitectura', filename: r.title, files: r.files, title: r.title, documentText: r.text, durata_s: Math.round((Date.now() - t0) / 100) / 10 };
-      const content = 'Proiectul de arhitectură este gata.';
-      setMessages([request, { id: t0 + 1, role: 'assistant', type: 'document', content, ...documentInfo }]);
-      setPreviewFile(r.files[0]);
-      const conversation = await createConversation(generateTitleFromMessage(theme.text));
-      if (conversation) {
-        setConversationId(conversation.id);
-        setActiveConversation(conversation.id);
-        addConversation(conversation);
-        await saveMessage(conversation.id, 'user', theme.text);
-        await saveMessage(conversation.id, 'assistant', content, documentInfo);
-      }
-    } catch (error) {
-      setMessages([request, { id: t0 + 1, role: 'assistant', type: 'error', content: error.message }]);
-    } finally {
-      setLoadingChat(false);
-    }
-  };
-
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!message.trim() || loadingChat) return;
@@ -1303,7 +1273,6 @@ documentText: lastDocumentMessage.documentText,
               loadingChat={loadingChat}
               variant="centered"
             />
-            <TestButton disabled={loadingChat} onStart={handleTestAtelier} />
           </div>
         ) : (
           /* When messages exist: scroll area with messages, fixed input at bottom */

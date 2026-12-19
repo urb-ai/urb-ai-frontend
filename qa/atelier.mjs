@@ -23,7 +23,7 @@ const exp = Math.floor(Date.now() / 1000) + 36000;
 const session = { access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: user.id, exp })}.x`, refresh_token: 'x', token_type: 'bearer', expires_in: 36000, expires_at: exp, user };
 const db = { conversations: [], messages: [] };
 const calls = [], chats = [];
-let current = first, refuse = false, allowed = false, tests = 0;
+let current = first, refuse = false;
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const context = await browser.newContext({ viewport: { width: 1600, height: 950 }, acceptDownloads: true });
@@ -57,11 +57,6 @@ await context.route('http://api.test/**', async (route) => {
       : [{ type: 'generating', message: 'Se analizează tema de arhitectură…' }, { type: 'answer', content: 'Tema conține incompatibilități: 90 m², nu 120 m².' }, { done: true, credits_charged: 1, balance_after: 9998, durata_s: 3 }];
     return route.fulfill({ headers: cors, contentType: 'text/event-stream', body: events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('') });
   }
-  if (path === '/api/architecture/test-theme') {
-    if (r.method() === 'GET') return allowed ? json(route, { available: true, text: THEME }) : json(route, { error: 'Contul nu are acces la mediul de test.' }, 403);
-    tests++;
-    return json(route, { title: 'Casă P+1', text: 'Am generat proiectul din tema de acceptanță.', motor_ms: 5000, files: [{ format: 'arhitectura', filename: 'Casă P+1', projectId: first.project.id, revision: 1 }] });
-  }
   if (path.startsWith('/api/architecture/')) {
     const action = path.split('/')[4];
     if (!action) return json(route, current);
@@ -89,28 +84,6 @@ const box = () => atelier.locator('.at-sheet svg').getAttribute('viewBox');
 const send = async (text) => { await page.getByPlaceholder('Întreabă orice', { exact: false }).last().fill(text); await page.getByRole('button', { name: 'Trimite' }).last().click(); };
 
 try {
-  const start = page.getByRole('button', { name: 'Testează atelierul de arhitectură' });
-  const denied = page.waitForResponse((r) => r.url().endsWith('/test-theme') && r.status() === 403);
-  await page.goto(`${ORIGIN}/app`);
-  await denied;
-  await page.waitForTimeout(300);
-  assert.equal(await start.count(), 0);
-  allowed = true;
-  await page.reload();
-  await start.waitFor();
-  await shot('00-buton-test');
-  await start.click();
-  await button('Parter').waitFor();
-  await atelier.locator('.at-sheet svg').waitFor();
-  assert.deepEqual([tests, chats.length], [1, 0]);
-  await page.getByText('Am generat proiectul din tema de acceptanță.').waitFor();
-  await page.goto(`${ORIGIN}/app?atelier=test`);
-  await button('Parter').waitFor();
-  assert.deepEqual([tests, chats.length], [2, 0]);
-  ok('butonul de test și linkul direct deschid atelierul fără apel la chat; contul nepermis nu vede butonul');
-
-  db.conversations.length = 0;
-  db.messages.length = 0;
   await page.goto(`${ORIGIN}/app`);
   await send(THEME);
   await button('Parter').waitFor();
