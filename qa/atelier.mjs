@@ -191,9 +191,9 @@ try {
   for (let state = {}; !state.w || state.text !== '';) {
     if (Date.now() - t3d > 120000) throw new Error(`3D neafișat: ${JSON.stringify(state)}`);
     await new Promise((r) => setTimeout(r, 500));
-    state = await page.evaluate(() => { const h = document.querySelector('.at-3d'), c = h?.querySelector('canvas'); return { w: c?.clientWidth, buffer: c?.width, text: h?.innerText, html: h?.innerHTML.slice(0, 300), blocaje: window.blocaje }; });
-    console.log(`   3D după ${Date.now() - t3d} ms: ${JSON.stringify(state)}`);
+    state = await page.evaluate(() => { const h = document.querySelector('.at-3d'), c = h?.querySelector('canvas'); return { w: c?.clientWidth, buffer: c?.width, text: document.querySelector('.at-3d-status')?.innerText || '', blocaje: window.blocaje }; });
   }
+  console.log(`   modelul 3D afișat în ${Date.now() - t3d} ms`);
   await page.waitForTimeout(1500);
   await shot('05-model-3d');
   const full = await atelier.locator('.at-3d canvas').screenshot();

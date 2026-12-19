@@ -35,7 +35,7 @@
 .at-sheet .at-selected{stroke:#d9822b!important;stroke-width:.7!important}
 .at-sheet :is(text.at-selected,g.at-selected text){fill:#b35f0f!important;stroke:none!important}
 .at-3d canvas{display:block}
-.atelier .at-3d p{position:absolute;inset:0;display:grid;place-content:center;margin:0}
+.atelier .at-3d-status{position:absolute;inset:0;display:grid;place-content:center;margin:0;pointer-events:none}
 .at-zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;flex-wrap:wrap}
 .at-busy{position:absolute;left:50%;top:60px;translate:-50% 0;background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-size:13px}
 .at-drawer{width:272px;flex-shrink:0;overflow:auto;border-left:1px solid var(--rule);padding:12px 14px 28px;box-sizing:border-box}

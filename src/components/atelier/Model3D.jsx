@@ -26,7 +26,7 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.autoUpdate = false;
-    el.prepend(renderer.domElement);
+    el.append(renderer.domElement);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#e9eff1');
     const sun = new THREE.DirectionalLight('#fff4e0', 2.4);
@@ -131,7 +131,9 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
   const parts = [['roof', 'Acoperiș'], ...[...levels].reverse().map((l) => [l.id, l.name]), ['insulation', 'Termoizolație']];
   return (
     <div className="at-plan">
-      <div ref={host} className="at-3d">{status && <p role="status">{status}</p>}</div>
+      {/* canvasul este adăugat de three.js: React nu are copii în acest element */}
+      <div ref={host} className="at-3d" />
+      {status && <p role="status" className="at-3d-status">{status}</p>}
       <div className="at-zoom at-parts">{parts.map(([k, name]) => <button key={k} type="button" aria-pressed={!off.includes(k)} onClick={() => toggle(k)}>{name}</button>)}</div>
     </div>
   );
