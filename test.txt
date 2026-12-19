@@ -1,0 +1,22 @@
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m4173[22m/[39m
+[2m  [32m➜[39m  [1mNetwork[22m[2m: use [22m[1m--host[22m[2m to expose[22m
+OK 1. butonul de test și linkul direct deschid atelierul fără apel la chat; contul nepermis nu vede butonul
+OK 2. proiectul se deschide automat în panoul din dreapta, fără iframe
+OK 3. 10 vederi distincte: parter, etaj, acoperiș, patru fațade, două secțiuni, amplasare
+OK 4. zoom, deplasare, încadrare, detaliu; cadrul se păstrează între parter și etaj (R019)
+OK 5. straturile se ascund și se afișează; zoomul și straturile rămân la selecție și la deschiderea panourilor
+OK 6. selectarea unei ferestre, schimbarea lățimii și Undo
+OK 7. mutarea unui perete despărțitor
+OK 8. glisorul de înălțime trimite modificarea la motor
+OK 9. termoizolația 10 → 15 cm din panoul de parametri actualizează planșa
+OK 10. o valoare imposibilă este explicată și câmpul revine
+OK 11. editările nu au făcut niciun apel la chat
+   modelul 3D afișat în 691 ms
+OK 12. modelul 3D se rotește, acoperișul și etajul se pot ascunde
+OK 13. cele 26 de reguli cu statusurile lor
+OK 14. export separat pe planșă
+OK 15. ecran complet, închidere și redeschidere de pe card
+OK 16. tema imposibilă este explicată; conversația trimite numai id-ul proiectului
+OK 17. mesajul salvat păstrează referința la proiect
+OK 18. atelierul încape pe telefon
+OK 19. fără erori în consolă

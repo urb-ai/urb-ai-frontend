@@ -1,0 +1,60 @@
+
+> frontend@0.0.0 build
+> vite build
+
+[36mvite v7.3.1 [32mbuilding client environment for production...[36m[39m
+transforming...
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+[32m✓[39m 783 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                                    [39m[1m[2m  0.81 kB[22m[1m[22m[2m │ gzip:   0.42 kB[22m
+[2mdist/[22m[2massets/[22m[35mCadPlans-gU91I2lb.css                  [39m[1m[2m  2.47 kB[22m[1m[22m[2m │ gzip:   0.98 kB[22m
+[2mdist/[22m[2massets/[22m[35mindex-Cz7bMKdA.css                     [39m[1m[2m  5.86 kB[22m[1m[22m[2m │ gzip:   1.81 kB[22m
+[2mdist/[22m[2massets/[22m[35mAtelier-CuaVPYmR.css                   [39m[1m[2m  8.95 kB[22m[1m[22m[2m │ gzip:   2.61 kB[22m
+[2mdist/[22m[2massets/[22m[36mwizardStore-D5lEl57Q.js                [39m[1m[2m  0.62 kB[22m[1m[22m[2m │ gzip:   0.24 kB[22m
+[2mdist/[22m[2massets/[22m[36mplansStore-ep263HCA.js                 [39m[1m[2m  0.72 kB[22m[1m[22m[2m │ gzip:   0.46 kB[22m
+[2mdist/[22m[2massets/[22m[36mNotFound-BO4yq-Lq.js                   [39m[1m[2m  0.83 kB[22m[1m[22m[2m │ gzip:   0.49 kB[22m
+[2mdist/[22m[2massets/[22m[36mdocumentStore-B_mi5NWG.js              [39m[1m[2m  0.99 kB[22m[1m[22m[2m │ gzip:   0.35 kB[22m
+[2mdist/[22m[2massets/[22m[36mclient-p4EoSA4N.js                     [39m[1m[2m  1.15 kB[22m[1m[22m[2m │ gzip:   0.69 kB[22m
+[2mdist/[22m[2massets/[22m[36mprojectStore-CFqYu6xT.js               [39m[1m[2m  1.44 kB[22m[1m[22m[2m │ gzip:   0.43 kB[22m
+[2mdist/[22m[2massets/[22m[36museSupabaseData-D1cTvEtK.js            [39m[1m[2m  1.87 kB[22m[1m[22m[2m │ gzip:   0.66 kB[22m
+[2mdist/[22m[2massets/[22m[36mSelectDocumentType-DSq0-i1C.js         [39m[1m[2m  2.65 kB[22m[1m[22m[2m │ gzip:   1.22 kB[22m
+[2mdist/[22m[2massets/[22m[36mSelectUrbanismType-DDviPW3_.js         [39m[1m[2m  4.13 kB[22m[1m[22m[2m │ gzip:   1.72 kB[22m
+[2mdist/[22m[2massets/[22m[36mWizardDocument-ryv8DKfV.js             [39m[1m[2m  5.47 kB[22m[1m[22m[2m │ gzip:   2.11 kB[22m
+[2mdist/[22m[2massets/[22m[36mSelectTipDocument-BAFrDIkC.js          [39m[1m[2m  5.91 kB[22m[1m[22m[2m │ gzip:   2.04 kB[22m
+[2mdist/[22m[2massets/[22m[36mMemory-CSIOXbBW.js                     [39m[1m[2m  6.93 kB[22m[1m[22m[2m │ gzip:   2.66 kB[22m
+[2mdist/[22m[2massets/[22m[36mTermeniConditii-CdUNGQyQ.js            [39m[1m[2m 11.13 kB[22m[1m[22m[2m │ gzip:   2.70 kB[22m
+[2mdist/[22m[2massets/[22m[36mLogin-D7TK7SpD.js                      [39m[1m[2m 11.97 kB[22m[1m[22m[2m │ gzip:   3.78 kB[22m
+[2mdist/[22m[2massets/[22m[36mProiectNou-vfhl7BLj.js                 [39m[1m[2m 12.19 kB[22m[1m[22m[2m │ gzip:   2.65 kB[22m
+[2mdist/[22m[2massets/[22m[36mPoliticaConfidentialitate-KPtrx5Ej.js  [39m[1m[2m 12.55 kB[22m[1m[22m[2m │ gzip:   2.74 kB[22m
+[2mdist/[22m[2massets/[22m[36mCadPlans-CcOvXhQK.js                   [39m[1m[2m 14.26 kB[22m[1m[22m[2m │ gzip:   6.39 kB[22m
+[2mdist/[22m[2massets/[22m[36mGDPR-Bh5IJzKJ.js                       [39m[1m[2m 15.44 kB[22m[1m[22m[2m │ gzip:   3.63 kB[22m
+[2mdist/[22m[2massets/[22m[36mBeneficiari-CKJaPccP.js                [39m[1m[2m 18.01 kB[22m[1m[22m[2m │ gzip:   3.46 kB[22m
+[2mdist/[22m[2massets/[22m[36mAdmin-ClhnDm2f.js                      [39m[1m[2m 22.81 kB[22m[1m[22m[2m │ gzip:   6.53 kB[22m
+[2mdist/[22m[2massets/[22m[36mProiectanti-pDJ_0eF8.js                [39m[1m[2m 23.24 kB[22m[1m[22m[2m │ gzip:   4.28 kB[22m
+[2mdist/[22m[2massets/[22m[36mAtelier-DqFFtmmO.js                    [39m[1m[2m 24.88 kB[22m[1m[22m[2m │ gzip:   9.19 kB[22m
+[2mdist/[22m[2massets/[22m[36mPoliticaCookies-BBwsQMsC.js            [39m[1m[2m 27.96 kB[22m[1m[22m[2m │ gzip:   5.40 kB[22m
+[2mdist/[22m[2massets/[22m[36mCookiePolicy-BBwsQMsC.js               [39m[1m[2m 27.96 kB[22m[1m[22m[2m │ gzip:   5.40 kB[22m
+[2mdist/[22m[2massets/[22m[36mProiecte-B_gGrfIL.js                   [39m[1m[2m 29.77 kB[22m[1m[22m[2m │ gzip:   4.35 kB[22m
+[2mdist/[22m[2massets/[22m[36mLayout-CRq81SYG.js                     [39m[1m[2m 38.51 kB[22m[1m[22m[2m │ gzip:   7.94 kB[22m
+[2mdist/[22m[2massets/[22m[36mWizardAvizOportunitate-B_DuQVHu.js     [39m[1m[2m 39.83 kB[22m[1m[22m[2m │ gzip:   6.07 kB[22m
+[2mdist/[22m[2massets/[22m[36mWizardRLU-BdDDbATg.js                  [39m[1m[2m 45.12 kB[22m[1m[22m[2m │ gzip:   6.42 kB[22m
+[2mdist/[22m[2massets/[22m[36mSettings-dgJP3h9E.js                   [39m[1m[2m 47.14 kB[22m[1m[22m[2m │ gzip:   9.60 kB[22m
+[2mdist/[22m[2massets/[22m[36mreact-vendor-DsYuZVVP.js               [39m[1m[2m 47.61 kB[22m[1m[22m[2m │ gzip:  16.81 kB[22m
+[2mdist/[22m[2massets/[22m[36mWizardMemoriu-BSxmlHjc.js              [39m[1m[2m 56.61 kB[22m[1m[22m[2m │ gzip:   7.29 kB[22m
+[2mdist/[22m[2massets/[22m[36mDashboard-gfzLsoJ1.js                  [39m[1m[2m 77.63 kB[22m[1m[22m[2m │ gzip:  23.80 kB[22m
+[2mdist/[22m[2massets/[22m[36mLandingPage-CQ1WD_m5.js                [39m[1m[2m 84.58 kB[22m[1m[22m[2m │ gzip:  14.00 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Dmhr6fJy.js                      [39m[1m[2m118.70 kB[22m[1m[22m[2m │ gzip:  36.59 kB[22m
+[2mdist/[22m[2massets/[22m[36msupabase-DiOMTyHL.js                   [39m[1m[2m173.31 kB[22m[1m[22m[2m │ gzip:  45.88 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-BCrmtAIA.js                      [39m[1m[2m194.69 kB[22m[1m[22m[2m │ gzip:  61.36 kB[22m
+[2mdist/[22m[2massets/[22m[36mindex-Bko84Vvg.js                      [39m[1m[2m502.11 kB[22m[1m[22m[2m │ gzip: 130.93 kB[22m
+[2mdist/[22m[2massets/[22m[36mModel3D-CsZIOyqW.js                    [39m[1m[33m656.10 kB[39m[22m[2m │ gzip: 165.87 kB[22m
+[33m
+(!) Some chunks are larger than 600 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 5.37s[39m
