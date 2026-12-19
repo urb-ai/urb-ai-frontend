@@ -166,8 +166,19 @@ try {
   await button('Straturi').click();
   await atelier.locator('.at-foot').getByLabel('Cote').uncheck();
   assert.equal(await atelier.locator('[data-layer=COTE]').first().isVisible(), false);
+  await button('Mărește').click();
+  const kept = await box();
+  assert.notEqual(kept, home);
+  await button('Versiuni').click();
+  await atelier.locator('[data-id="R-P-living"]').first().click({ force: true });
+  await atelier.getByRole('region', { name: 'Element selectat' }).getByText('Living').waitFor();
+  assert.equal(await box(), kept);
+  assert.equal(await atelier.locator('[data-layer=COTE]').first().isVisible(), false);
+  await atelier.getByRole('region', { name: 'Element selectat' }).getByLabel('Închide').click();
+  await button('Versiuni').click();
+  await button('Încadrare').click();
   await atelier.locator('.at-foot').getByLabel('Cote').check();
-  ok('straturile se ascund și se afișează');
+  ok('straturile se ascund și se afișează; zoomul și straturile rămân la selecție și la deschiderea panourilor');
 
   const win = first.model.openings.find((o) => o.kind === 'window' && o.levelId === 'P');
   await atelier.locator(`[data-id="${win.id}"]`).first().click({ force: true });

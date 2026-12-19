@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react';
 
 /** Planșă SVG interactivă: zoom la cursor, deplasare, straturi, selecție. Cadrul se păstrează între vederi de același tip (R019). */
 export default function Plan({ view, frames, hidden, selected, onSelect, control }) {
@@ -8,6 +8,8 @@ export default function Plan({ view, frames, hidden, selected, onSelect, control
   const pinch = useRef(0);
   const key = view.kind === 'plan' || view.kind === 'facade' ? view.kind : view.id;
 
+  // obiect stabil: React 19 rescrie conținutul când primește alt obiect, chiar cu același text, și ar pierde zoomul, straturile și selecția
+  const content = useMemo(() => ({ __html: view.svg }), [view.svg]);
   const svg = () => host.current?.querySelector('svg');
   const home = () => svg().dataset.home.split(' ').map(Number);
   const apply = useCallback((box) => { svg()?.setAttribute('viewBox', box.join(' ')); }, []);
@@ -102,7 +104,7 @@ export default function Plan({ view, frames, hidden, selected, onSelect, control
   return (
     <div className="at-plan">
       <div ref={host} className="at-sheet" role="img" aria-label={`${view.title}, scara 1:${view.scale}`} tabIndex={0} onKeyDown={keys}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click} dangerouslySetInnerHTML={{ __html: view.svg }} />
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click} dangerouslySetInnerHTML={content} />
     </div>
   );
 }
