@@ -171,7 +171,7 @@ try {
   assert.notEqual(kept, home);
   await button('Versiuni').click();
   await atelier.locator('[data-id="R-P-living"]').first().click({ force: true });
-  await atelier.getByRole('region', { name: 'Element selectat' }).getByText('Living').waitFor();
+  await atelier.getByRole('region', { name: 'Element selectat' }).getByText('R-P-living', { exact: true }).waitFor();
   assert.equal(await box(), kept);
   assert.equal(await atelier.locator('[data-layer=COTE]').first().isVisible(), false);
   await atelier.getByRole('region', { name: 'Element selectat' }).getByLabel('Închide').click();
