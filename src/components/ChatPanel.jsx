@@ -1,3 +1,4 @@
+import { API_BASE } from '../lib/apiBase';
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
@@ -50,7 +51,7 @@ export default function ChatPanel() {
     setLoading(true);
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+      const API_URL = API_BASE;
       const token = await getAccessToken();
       if (!token) {
         setLoading(false);
@@ -116,7 +117,7 @@ export default function ChatPanel() {
       // If document was saved, fetch its metadata
       if (document_id) {
         try {
-          const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+          const API_URL = API_BASE;
           const token = await getAccessToken();
           const metaResponse = await fetch(`${API_URL}/api/documents/${document_id}/meta`, {
             headers: { 'Authorization': `Bearer ${token}` },

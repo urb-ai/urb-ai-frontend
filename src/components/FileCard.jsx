@@ -2,6 +2,7 @@ import React from 'react';
 
 // Culori și etichete pe format (ca în Claude.ai: card discret, eticheta formatului colorată)
 export const FORMAT_STYLE = {
+  arhitectura: { label: 'ARH', color: '#0f6f8c', kind: 'Proiect de arhitectură interactiv' },
   docx: { label: 'DOCX', color: '#2b579a', kind: 'Document Word' },
   pdf: { label: 'PDF', color: '#c4302b', kind: 'Document PDF' },
   xlsx: { label: 'XLSX', color: '#217346', kind: 'Foaie de calcul Excel' },
@@ -39,7 +40,11 @@ export function fileExt(file) {
   return String(file?.format || file?.filename?.split('.').pop() || '').toLowerCase();
 }
 
+export const sameFile = (a, b) => !!a && !!b && a.format === b.format
+  && (a.projectId ? a.projectId === b.projectId && a.revision === b.revision : a.downloadUrl === b.downloadUrl);
+
 export function displayName(file) {
+  if (file?.format === 'arhitectura') return file.title || 'Proiect de arhitectură';
   const ext = FORMAT_STYLE[fileExt(file)]?.fileExt || fileExt(file);
   if (file?.title) return `${file.title}.${ext}`;
   return file?.filename || `document.${ext}`;

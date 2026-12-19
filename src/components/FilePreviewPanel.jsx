@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { FORMAT_STYLE, fileExt, displayName, formatSize } from './FileCard';
 
-export const PANEL_WIDTH = 'min(52vw, 820px)';
+const PANEL_WIDTH = 'min(52vw, 820px)';
+const Atelier = lazy(() => import('./atelier/Atelier'));
+// aceeași lățime ca în atelier.css
+export const panelWidth = (file) => (file?.projectId ? 'min(60vw, 1180px)' : PANEL_WIDTH);
 
 const TEXT_FORMATS = ['txt', 'md', 'csv', 'json', 'html'];
 
@@ -135,13 +138,20 @@ function Message({ text }) {
 
 export default function FilePreviewPanel({ file, onClose }) {
   useEffect(() => {
-    if (!file) return undefined;
+    if (!file || file.projectId) return undefined; // atelierul are propriile taste
     const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [file, onClose]);
 
   if (!file) return null;
+  if (file.projectId) {
+    return (
+      <Suspense fallback={null}>
+        <Atelier key={`${file.projectId}-${file.architectureExport || ''}`} file={file} onClose={onClose} />
+      </Suspense>
+    );
+  }
 
   const ext = fileExt(file);
   const style = FORMAT_STYLE[ext] || { label: ext.toUpperCase(), kind: 'Fișier' };

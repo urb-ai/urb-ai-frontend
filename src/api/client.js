@@ -1,7 +1,8 @@
+import { API_BASE } from '../lib/apiBase';
 import { useAuthStore } from '../stores/authStore';
 import { getSupabase } from '../lib/supabase';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+const API_URL = API_BASE;
 
 // Resolve the freshest access token available (handles token refresh).
 export async function getAccessToken() {

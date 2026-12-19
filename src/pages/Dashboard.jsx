@@ -1,3 +1,4 @@
+import { API_BASE } from '../lib/apiBase';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
@@ -12,8 +13,8 @@ import { getAccessToken } from '../api/client';
 import { useCreditsStore } from '../stores/creditsStore';
 import MessageModelBadge from '../components/MessageModelBadge';
 import InsufficientCreditsBanner from '../components/InsufficientCreditsBanner';
-import FileCard from '../components/FileCard';
-import FilePreviewPanel, { PANEL_WIDTH } from '../components/FilePreviewPanel';
+import FileCard, { sameFile } from '../components/FileCard';
+import FilePreviewPanel, { panelWidth } from '../components/FilePreviewPanel';
 
 // ChatBar — Claude-style chat input (shared by empty-state + fixed-bottom).
 function ChatBar({ message, setMessage, onSubmit, loadingChat, variant, rightOffset }) {
@@ -561,7 +562,7 @@ function DocumentCard({ msg, apiUrl }) {
 
 // MessageRenderer component - handles both text and document messages
 function MessageRenderer({ msg, onOpenFile, activeFile }) {
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+  const API_URL = API_BASE;
 
   // Thinking/analyzing message
   if (msg.type === 'thinking') {
@@ -610,11 +611,14 @@ function MessageRenderer({ msg, onOpenFile, activeFile }) {
         : []);
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-start' }}>
+        {msg.documentType === 'arhitectura' && msg.documentText && (
+          <div className="chat-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.documentText}</ReactMarkdown></div>
+        )}
         {files.map((f, i) => (
           <FileCard
-            key={`${f.downloadUrl}-${i}`}
+            key={`${f.downloadUrl || f.projectId}-${i}`}
             file={f}
-            active={!!activeFile && activeFile.downloadUrl === f.downloadUrl}
+            active={sameFile(activeFile, f)}
             onClick={() => onOpenFile && onOpenFile(f)}
           />
         ))}
@@ -802,7 +806,7 @@ export default function Dashboard() {
 
   // Când stream-ul SSE cade în timpul unui document, serverul îl termină oricum și îl salvează cu requestId-ul cererii.
   const asteaptaDocumentul = async (requestId) => {
-    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+    const API_URL = API_BASE;
     const limita = Date.now() + 15 * 60 * 1000;
     while (Date.now() < limita) {
       await new Promise((r) => setTimeout(r, 5000));
@@ -869,7 +873,7 @@ export default function Dashboard() {
     };
 
     try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+      const API_URL = API_BASE;
 
       const token = await getAccessToken();
       if (!token) {
@@ -888,6 +892,8 @@ export default function Dashboard() {
           messages: toApiMessages(newMessages),
           userPlan: 'free',
           requestId,
+          // revizia pornește de la modelul salvat; geometria nu se retrimite
+          architectureProjectId: newMessages.flatMap((m) => m.files || []).findLast((f) => f.format === 'arhitectura')?.projectId,
         }),
       });
 
@@ -986,6 +992,14 @@ sseBuffer = lines.pop(); // ultima linie poate fi incompletă: o păstrăm pentr
                 continue;
               }
 
+              // Răspuns final fără fișier (de exemplu o temă imposibilă, explicată)
+              if (parsed.type === 'answer') {
+                isDocumentStreaming = false;
+                fullContent = parsed.content;
+                actualizeazaMesaj(() => ({ id: aiMessage.id, role: 'assistant', content: parsed.content }));
+                continue;
+              }
+
               // Handle document generated event
               if (parsed.type === 'document_generated') {
                 isDocumentRequest = true;
@@ -1018,6 +1032,7 @@ documentText: lastDocumentMessage.documentText
                   });
                   return updated;
                 });
+                if (parsed.documentType === 'arhitectura' && useConversationStore.getState().conversationId === currentConversationId) setPreviewFile(parsed.files[0]);
               }
               // Handle document error event
               else if (parsed.type === 'document_error') {
@@ -1223,7 +1238,7 @@ documentText: lastDocumentMessage.documentText,
         marginTop: '-24px',
         marginBottom: '-24px',
         width: 'calc(100% + 64px)',
-        paddingRight: previewFile ? PANEL_WIDTH : 0,
+        paddingRight: previewFile ? panelWidth(previewFile) : 0,
         boxSizing: 'border-box',
         transition: 'padding-right 0.2s',
       }}>
@@ -1349,7 +1364,7 @@ documentText: lastDocumentMessage.documentText,
               onSubmit={handleSendMessage}
               loadingChat={loadingChat}
               variant="fixed"
-              rightOffset={previewFile ? PANEL_WIDTH : 0}
+              rightOffset={previewFile ? panelWidth(previewFile) : 0}
             />
           </>
         )}
