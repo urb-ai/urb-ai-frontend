@@ -130,7 +130,7 @@ export default function Atelier({ file, onClose }) {
       {data && (
         <nav aria-label="Vederi">
           {tabs.map(([id, name]) => (
-            <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+            <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); setError(''); }}>
               {name}
               {id === 'verificari' && counts.error + counts.warning > 0 && <em className={counts.error ? 'at-error' : 'at-warning'}>{counts.error + counts.warning}</em>}
             </button>
@@ -140,6 +140,7 @@ export default function Atelier({ file, onClose }) {
       {error && (
         <p className="at-message at-error" role="alert">
           {error} {!data && <button type="button" onClick={() => { setError(''); load(); }}>Reîncearcă</button>}
+          {data && <button type="button" onClick={() => setError('')} aria-label="Închide mesajul">✕</button>}
         </p>
       )}
       {!error && notice && <p className="at-message" role="status">{notice} <button type="button" onClick={() => setNotice('')} aria-label="Închide mesajul">✕</button></p>}
