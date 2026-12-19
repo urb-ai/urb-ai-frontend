@@ -2,7 +2,7 @@ import React from 'react';
 
 // Culori și etichete pe format (ca în Claude.ai: card discret, eticheta formatului colorată)
 export const FORMAT_STYLE = {
-  arhitectura: { label: 'PROIECT', color: '#0f6f8c', kind: 'Proiect de arhitectură interactiv' },
+  arhitectura: { label: 'ARH', color: '#0f6f8c', kind: 'Proiect de arhitectură interactiv' },
   docx: { label: 'DOCX', color: '#2b579a', kind: 'Document Word' },
   pdf: { label: 'PDF', color: '#c4302b', kind: 'Document PDF' },
   xlsx: { label: 'XLSX', color: '#217346', kind: 'Foaie de calcul Excel' },

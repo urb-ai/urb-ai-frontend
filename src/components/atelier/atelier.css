@@ -6,7 +6,8 @@
 .atelier :is(button,input,select,summary,.at-sheet):focus-visible{outline:2px solid var(--act);outline-offset:1px}
 .atelier button:disabled{opacity:.45;cursor:default}
 .atelier button[aria-pressed=true]{background:var(--act);border-color:var(--act);color:#fff}
-.atelier h3{font-size:15px;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.atelier :is(h3,h4){font-family:inherit;letter-spacing:normal}
+.atelier h3{font-size:15px;font-weight:600;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .atelier h4{font-size:13px;margin:14px 0 2px;color:var(--soft);font-weight:600}
 .atelier p{margin:6px 0}
 .atelier small{color:var(--soft);font-size:12px}
@@ -28,14 +29,14 @@
 .at-plan{flex:1;min-height:0;position:relative;background:var(--wash)}
 .at-sheet,.at-3d{position:absolute;inset:0;touch-action:none;cursor:grab;user-select:none}
 .at-sheet:active{cursor:grabbing}
-.at-sheet svg{display:block;background:#fff}
+.at-sheet svg{display:block;background:#fff;width:100%!important;height:100%!important;max-width:none}
 .at-sheet [data-id]{cursor:pointer}
 .at-sheet :is([data-id^="F-"],[data-id^="D-"]){pointer-events:all}
 .at-sheet .at-selected{stroke:#d9822b!important;stroke-width:.7!important}
 .at-sheet :is(text.at-selected,g.at-selected text){fill:#b35f0f!important;stroke:none!important}
 .at-3d canvas{display:block}
 .atelier .at-3d p{position:absolute;inset:0;display:grid;place-content:center;margin:0}
-.at-zoom{position:absolute;right:12px;top:10px;display:flex;gap:4px;flex-wrap:wrap}
+.at-zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;flex-wrap:wrap}
 .at-busy{position:absolute;left:50%;top:60px;translate:-50% 0;background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;font-size:13px}
 .at-drawer{width:272px;flex-shrink:0;overflow:auto;border-left:1px solid var(--rule);padding:12px 14px 28px;box-sizing:border-box}
 .at-field{display:flex;align-items:center;gap:3px;padding:3px 0}

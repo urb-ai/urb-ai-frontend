@@ -150,7 +150,7 @@ try {
   if (await inspector.isVisible()) await inspector.getByLabel('Închide').click();
   await atelier.locator(`[data-id="${wall.id}"]`).first().click({ force: true });
   await inspector.getByText(wall.id, { exact: true }).waitFor();
-  await inspector.getByRole('button', { name: wall.axis === 'x' ? 'est' : 'nord' }).click();
+  await inspector.getByRole('button', { name: wall.axis === 'x' ? 'est' : 'nord', exact: true }).click();
   await atelier.getByText('Versiunea 2 ·').waitFor();
   assert.deepEqual(calls.at(-1).ops, [{ op: 'moveWall', wallId: wall.id, delta: .1 }]);
   await button('Undo').click();
