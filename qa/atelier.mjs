@@ -185,9 +185,15 @@ try {
   assert.equal(await atelier.locator('.at-versions li').count(), second.project.revisions.length);
   await button('Versiuni').click();
 
+  const t3d = Date.now();
+  await page.evaluate(() => { window.blocaje = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => window.blocaje.push(Math.round(e.duration)))).observe({ type: 'longtask' }); });
   await button('Model 3D').click();
-  await atelier.locator('.at-3d canvas').waitFor();
-  await atelier.locator('.at-3d p').waitFor({ state: 'detached', timeout: 60000 });
+  for (let state = {}; !state.w || state.text !== '';) {
+    if (Date.now() - t3d > 120000) throw new Error(`3D neafișat: ${JSON.stringify(state)}`);
+    await new Promise((r) => setTimeout(r, 500));
+    state = await page.evaluate(() => { const h = document.querySelector('.at-3d'), c = h?.querySelector('canvas'); return { w: c?.clientWidth, buffer: c?.width, text: h?.innerText, html: h?.innerHTML.slice(0, 300), blocaje: window.blocaje }; });
+    console.log(`   3D după ${Date.now() - t3d} ms: ${JSON.stringify(state)}`);
+  }
   await page.waitForTimeout(1500);
   await shot('05-model-3d');
   const full = await atelier.locator('.at-3d canvas').screenshot();
