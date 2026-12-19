@@ -87,7 +87,7 @@ export default function Model3D({ project, levels, terrain, size: [width, depth,
     };
     renderer.domElement.addEventListener('pointerdown', down);
     renderer.domElement.addEventListener('pointerup', up);
-    world.current = { scene, ground, camera, controls, draw, root: null, redraw: () => { renderer.shadowMap.needsUpdate = true; draw(); } };
+    world.current = { scene, sun, ground, camera, controls, draw, root: null, redraw: () => { renderer.shadowMap.needsUpdate = true; draw(); } };
     return () => {
       observer.disconnect();
       cancelAnimationFrame(queued);
@@ -106,6 +106,13 @@ export default function Model3D({ project, levels, terrain, size: [width, depth,
     // sfera care cuprinde casa încape în cadru, oricare ar fi proporția panoului
     const { clientWidth, clientHeight } = host.current;
     const radius = Math.hypot(width + 0.6, depth + 1, height - terrain) / 2;
+    // clădirile înalte au nevoie de o cameră mai depărtată și de umbre pe o suprafață mai mare
+    const far = Math.max(1, radius / 10);
+    w.controls.maxDistance = 42 * far;
+    Object.assign(w.scene.fog, { near: 42 * far, far: 85 * far });
+    Object.assign(w.sun.shadow.camera, { left: -16 * far, right: 16 * far, top: 16 * far, bottom: -16 * far, far: 60 * far });
+    w.sun.position.set(9, 16, 12).multiplyScalar(far);
+    w.sun.shadow.camera.updateProjectionMatrix();
     const distance = (0.94 * radius) / Math.sin(THREE.MathUtils.degToRad(20)) / Math.min(1, clientWidth / clientHeight || 1);
     w.camera.position.copy(w.controls.target).add(new THREE.Vector3(...VIEWS[name]).normalize().multiplyScalar(Math.min(distance, w.controls.maxDistance)));
     w.controls.update();
@@ -137,7 +144,7 @@ export default function Model3D({ project, levels, terrain, size: [width, depth,
         const meshes = [];
         root.traverse((o) => { if (o.isMesh) meshes.push(o); });
         for (const o of meshes) {
-          if (o.userData.category === 'roof') o.material.onBeforeCompile = tiles;
+          if (o.userData.category === 'roof' && o.userData.material === 'tile') o.material.onBeforeCompile = tiles;
           const lines = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), new THREE.LineBasicMaterial({ color: '#2d3b3f', transparent: true, opacity: 0.38 }));
           lines.raycast = () => {}; // muchiile nu se selectează
           o.add(lines);

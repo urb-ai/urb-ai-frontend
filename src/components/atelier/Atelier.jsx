@@ -14,7 +14,7 @@ function details(view, model) {
   let list = [];
   if (view.kind === 'plan') list = model.rooms.filter((r) => !r.void).map((r) => [r.id, r.name]);
   else if (view.kind === 'facade') list = model.openings.filter((o) => o.exterior).map((o) => [o.id, `${o.mark} · ${model.levels.find((l) => l.id === o.levelId).name}`]);
-  else if (view.kind === 'section') list = [...model.stairs.map((x) => [x.id, 'Scara']), ['AC-1-A', 'Acoperiș']];
+  else if (view.kind === 'section') list = [...model.stairs.map((x) => [x.id, model.stairs.length > 1 ? `Scara ${x.from}–${x.to}` : 'Scara']), ['AC-1-A', 'Acoperiș']];
   return list.filter(([id]) => view.svg.includes(`<path data-id="${id}"`));
 }
 
