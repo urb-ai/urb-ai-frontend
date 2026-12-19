@@ -25,6 +25,7 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
     el.prepend(renderer.domElement);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#e9eff1');
@@ -46,16 +47,26 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
     controls.maxPolarAngle = Math.PI * 0.495;
     controls.enableDamping = true;
     controls.maxDistance = 70;
+    // se desenează numai când se schimbă ceva: camera, geometria, selecția sau vizibilitatea
+    let queued = 0;
+    const draw = () => {
+      queued ||= requestAnimationFrame(() => {
+        queued = 0;
+        controls.update();
+        renderer.render(scene, camera);
+      });
+    };
+    controls.addEventListener('change', draw);
     const size = () => {
       const { clientWidth: w, clientHeight: h } = el;
       if (!w || !h) return;
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      draw();
     };
     const observer = new ResizeObserver(size);
     observer.observe(el);
-    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
     let start = null;
     const down = (e) => { start = [e.clientX, e.clientY]; };
     const up = (e) => {
@@ -68,10 +79,10 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
     };
     renderer.domElement.addEventListener('pointerdown', down);
     renderer.domElement.addEventListener('pointerup', up);
-    world.current = { scene, ground, root: null, camera, controls };
+    world.current = { scene, ground, root: null, redraw: () => { renderer.shadowMap.needsUpdate = true; draw(); } };
     return () => {
       observer.disconnect();
-      renderer.setAnimationLoop(null);
+      cancelAnimationFrame(queued);
       controls.dispose();
       scene.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
       renderer.dispose();
@@ -113,6 +124,7 @@ export default function Model3D({ project, levels, terrain, selected, onSelect }
       o.material.emissive?.set(d.id === selected ? '#d9822b' : '#000000');
     });
     w.ground.position.y = terrain;
+    w.redraw();
   }, [off, selected, loaded, terrain]);
 
   const toggle = (k) => setOff((list) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]));
