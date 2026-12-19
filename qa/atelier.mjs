@@ -142,6 +142,7 @@ try {
   const area = await atelier.locator('.at-sheet').boundingBox();
   await page.mouse.move(area.x + area.width * .4, area.y + area.height * .4);
   await page.mouse.wheel(0, -500);
+  await page.waitForFunction((h) => document.querySelector('.at-sheet svg').getAttribute('viewBox') !== h, home); // evenimentul de rotiță este asincron
   const zoomed = await box();
   assert.ok(Number(zoomed.split(' ')[2]) < Number(home.split(' ')[2]));
   await page.mouse.down(); await page.mouse.move(area.x + area.width * .5, area.y + area.height * .5, { steps: 4 }); await page.mouse.up();
