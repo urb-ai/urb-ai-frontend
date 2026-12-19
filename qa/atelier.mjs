@@ -179,6 +179,28 @@ try {
   if (await inspector.isVisible()) await inspector.getByLabel('Închide').click();
   ok('mutarea unui perete despărțitor');
 
+  await atelier.locator('[data-id="R-P-bathroom1"]').first().click({ force: true });
+  const sideField = inspector.getByLabel('Latură'), nearField = inspector.getByLabel('Lângă');
+  assert.deepEqual(await nearField.locator('option').allTextContents(), ['niciuna', 'Living', 'Bucătărie', 'Birou']);
+  await shot('03b-pozitie');
+  refuse = true;
+  await sideField.selectOption('V');
+  await atelier.getByRole('alert').getByText('Intervalul admis').waitFor();
+  assert.equal(await sideField.inputValue(), '');
+  await atelier.getByText('Versiunea 1 ·').waitFor();
+  refuse = false;
+  await sideField.selectOption('N');
+  await atelier.getByText('Versiunea 2 ·').waitFor();
+  assert.deepEqual(calls.at(-1), { action: 'place', room: 'bathroom1', side: 'N', near: '', head: 1 });
+  await nearField.selectOption('office');
+  await page.waitForFunction(() => !document.querySelector('.at-busy'));
+  assert.deepEqual(calls.at(-1), { action: 'place', room: 'bathroom1', side: '', near: 'office', head: 2 });
+  await button('Undo').click();
+  await atelier.getByText('Versiunea 1 ·').waitFor();
+  if (await inspector.isVisible()) await inspector.getByLabel('Închide').click();
+  assert.equal(chats.length, 1);
+  ok('poziția cerută pentru o încăpere: latură, vecinătate, refuz explicat și Undo, fără apel la chat');
+
   const slider = atelier.getByLabel('Glisor înălțime parter');
   await slider.focus();
   await slider.press('ArrowRight');

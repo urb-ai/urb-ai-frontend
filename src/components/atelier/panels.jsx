@@ -152,7 +152,34 @@ export function VersionsPanel({ project, busy, onRestore, onClose }) {
 const WALLS = { exterior: 'Perete exterior', bearing: 'Perete interior portant propus', partition: 'Perete despărțitor' };
 const OPENINGS = { window: 'Fereastră', french: 'Ușă-fereastră', entrance: 'Ușă de intrare', door: 'Ușă interioară', passage: 'Gol de trecere' };
 
-export function Inspector({ id, model, busy, onEdit, onClose }) {
+const SIDES = { N: 'nord', S: 'sud', E: 'est', V: 'vest' };
+
+/** Poziția cerută pentru o încăpere din temă. Motorul reface compartimentarea sau explică de ce nu se poate. */
+function Placement({ place, places, model, busy, onPlace }) {
+  const name = (p) => model.rooms.find((r) => r.id === p.id)?.name || p.key;
+  const others = places.filter((p) => p.level === place.level && p.key !== place.key);
+  const set = (change) => onPlace({ room: place.key, side: place.side, near: place.near, ...change });
+  return (
+    <>
+      <label className="at-select">Latură
+        <select value={place.side} disabled={busy} onChange={(e) => set({ side: e.target.value })}>
+          <option value="">oricare</option>
+          {Object.entries(SIDES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+      <label className="at-select">Lângă
+        <select value={place.near} disabled={busy} onChange={(e) => set({ near: e.target.value })}>
+          <option value="">niciuna</option>
+          {place.near && !others.some((p) => p.key === place.near) && <option value={place.near}>cerința din temă</option>}
+          {others.map((p) => <option key={p.key} value={p.key}>{name(p)}</option>)}
+        </select>
+      </label>
+      <small>Se reface compartimentarea, fără credite. Poți reveni cu Undo.</small>
+    </>
+  );
+}
+
+export function Inspector({ id, model, places = [], busy, onEdit, onPlace, onClose }) {
   const find = (list) => (model[list] || []).find((x) => x.id === id);
   const opening = find('openings'), wall = find('walls'), room = find('rooms'), insulation = find('insulation');
   const material = (x) => model.materials.find((m) => m.id === x)?.name;
@@ -192,7 +219,13 @@ export function Inspector({ id, model, busy, onEdit, onClose }) {
     body = <Field label="Grosime pe pereții exteriori" value={model.parameters.insulation} disabled={busy} onApply={(value) => onEdit([{ op: 'setParameter', key: 'insulation', value }])} />;
   } else if (room) {
     title = `${room.number} ${room.name}`;
-    body = <p>{fmt(room.area)} m² · {room.finish}</p>;
+    const place = places.find((p) => p.id === id);
+    body = (
+      <>
+        <p>{fmt(room.area)} m² · {room.finish}</p>
+        {place && <Placement place={place} places={places} model={model} busy={busy} onPlace={onPlace} />}
+      </>
+    );
   } else if (/^(AC|CP|PC|PO|CS)-/.test(id)) {
     title = id.startsWith('AC') ? 'Învelitoare' : 'Șarpantă propusă';
     body = (

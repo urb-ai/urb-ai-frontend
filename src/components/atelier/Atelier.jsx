@@ -70,6 +70,7 @@ export default function Atelier({ file, onClose }) {
 
   const head = data?.project.head;
   const edit = useCallback((ops) => run('edit', { ops, head }), [run, head]);
+  const place = useCallback((body) => run('place', { ...body, head }, 'Se recompartimentează casa…'), [run, head]);
 
   useEffect(() => {
     const key = (e) => {
@@ -205,7 +206,7 @@ export default function Atelier({ file, onClose }) {
             {tab === 'verificari' && <ChecksPanel validation={data.model.validation} onElement={showElement} />}
             {tab === 'export' && <ExportPanel data={data} busy={!!busy} wanted={file.architectureExport} onDownload={save} />}
             {(view || tab === '3d') && selected && (
-              <Inspector key={`${selected}-${head}`} id={selected} model={data.model} busy={!!busy} onEdit={edit} onClose={() => setSelected(null)} />
+              <Inspector key={`${selected}-${head}`} id={selected} model={data.model} places={data.places} busy={!!busy} onEdit={edit} onPlace={place} onClose={() => setSelected(null)} />
             )}
             {busy && <div className="at-busy" role="status">{busy}</div>}
           </div>
