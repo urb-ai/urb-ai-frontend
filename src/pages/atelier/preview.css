@@ -1,7 +1,3 @@
-.urbcad .ua-preview nav{padding:10px 4%;background:white}
-.urbcad .ua-preview iframe{width:100%;height:calc(100dvh - 163px);min-height:510px;border:0}
-.urbcad .ua-preview iframe:not([hidden]){display:block}
-.ua-caption{padding:8px 4%;color:#526372;font-size:13px}
 .ua-live{display:flex;flex-direction:column;height:67vh;min-height:350px;background:white}
 .ua-live nav{padding:9px 0}
 .ua-live.ua-full{position:fixed;inset:0;height:100dvh;padding:14px;z-index:9999}

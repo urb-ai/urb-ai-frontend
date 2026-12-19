@@ -2,8 +2,6 @@ import {useLayoutEffect,useRef,useState} from 'react';
 import rules from './rules.json';
 import './preview.css';
 
-const studies={bloc:()=>import('./bloc.html?raw'),casa:()=>import('./casa.html?raw')};
-const names={cad:'Plan CAD curent',bloc:'Bloc · P+3 / P+4',casa:'Casă · P+1'};
 function Review({checks=[]}){
  const ref=useRef(null);
  const [seen,set]=useState([]);
@@ -15,24 +13,6 @@ function Review({checks=[]}){
  {rules.map(([id,label,body])=><details key={id}><summary>{id} · {label}</summary><p>{body}</p>
  <label>Am analizat regula<input type="checkbox" checked={seen.includes(id)} onChange={e=>set(e.target.checked?[...seen,id]:seen.filter(x=>x!==id))}/></label></details>)}
  </dialog></>
-}
-export function PreviewTabs({mode,setMode}){
- const [docs,save]=useState({});
- async function choose(k){
-   setMode(k);
-   if(k==='cad'||docs[k])return;
-   try{
-    const content=(await studies[k]()).default.replace('__RULES__',()=>JSON.stringify(rules).replaceAll('<','\\u003c'));
-    save(old=>({...old,[k]:content}));
-   }catch{save(old=>({...old,[k]:null}))}
- }
- return <div className="ua-preview">
-  <nav aria-label="Previzualizare arhitectură">{Object.entries(names).map(([k,v])=><button key={k} aria-pressed={mode===k} onClick={()=>choose(k)}>{v}</button>)}
-  {mode==='casa'&&<Review key={mode}/>}</nav>
-  {mode!=='cad'&&<div className="ua-caption">Studiu independent · {mode==='bloc'?'40 × 12 m · parametri proprii':'13 × 10 m · planșe inițiale fixe'}. Modificările nu schimbă DXF-ul din fila CAD.</div>}
-  {mode!=='cad'&&!docs[mode]&&<p role="status">{docs[mode]===null?'Încărcarea a eșuat. Apasă din nou fila.':'Se încarcă studiul…'}</p>}
-  {Object.entries(docs).map(([key,doc])=>doc&&<iframe key={key} hidden={key!==mode} title={names[key]} sandbox="allow-scripts allow-downloads" srcDoc={doc}/>)}
- </div>
 }
 export function LiveDrawing({result,title,params,scale,zoom,placeRef}){
  const [full,expand]=useState(false);
