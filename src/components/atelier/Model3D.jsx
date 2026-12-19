@@ -16,7 +16,7 @@ const tiles = (shader) => {
 const ROOF = ['roof', 'rafter', 'purlin', 'post'];
 const isRoof = (d) => ROOF.includes(d.category) || d.id === 'T-POD' || String(d.id).startsWith('W-POD');
 
-export default function Model3D({ project, levels, terrain, height, selected, onSelect, control }) {
+export default function Model3D({ project, levels, terrain, size: [width, depth, height], selected, onSelect, control }) {
   const host = useRef(null), world = useRef(null), choose = useRef(onSelect);
   const [status, setStatus] = useState('Se încarcă modelul 3D…');
   const [off, setOff] = useState([]);
@@ -102,8 +102,12 @@ export default function Model3D({ project, levels, terrain, height, selected, on
   const look = (name = 'SE') => {
     const w = world.current;
     if (!w) return;
-    w.controls.target.set(0, (height + terrain) / 2 - 0.3, 0);
-    w.camera.position.copy(w.controls.target).add(new THREE.Vector3(...VIEWS[name]).normalize().multiplyScalar(height * 2.35));
+    w.controls.target.set(0, (height + terrain) / 2, 0);
+    // sfera care cuprinde casa încape în cadru, oricare ar fi proporția panoului
+    const { clientWidth, clientHeight } = host.current;
+    const radius = Math.hypot(width + 0.6, depth + 1, height - terrain) / 2;
+    const distance = (0.94 * radius) / Math.sin(THREE.MathUtils.degToRad(20)) / Math.min(1, clientWidth / clientHeight || 1);
+    w.camera.position.copy(w.controls.target).add(new THREE.Vector3(...VIEWS[name]).normalize().multiplyScalar(Math.min(distance, w.controls.maxDistance)));
     w.controls.update();
     w.draw();
   };
@@ -129,7 +133,7 @@ export default function Model3D({ project, levels, terrain, height, selected, on
         const data = await (await exportBlob(project.id, 'glb', null, ctrl.signal)).arrayBuffer();
         const { scene: root } = await new GLTFLoader().parseAsync(data, '');
         if (ctrl.signal.aborted || !world.current) return;
-        root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+        root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
         const meshes = [];
         root.traverse((o) => { if (o.isMesh) meshes.push(o); });
         for (const o of meshes) {
@@ -175,7 +179,7 @@ export default function Model3D({ project, levels, terrain, height, selected, on
     <footer className="at-foot">
       <strong>Model 3D</strong>
       <div>{parts.map(([k, name]) => <label key={k}><input type="checkbox" checked={!off.includes(k)} onChange={() => toggle(k)} />{name}</label>)}</div>
-      <span>Trage pentru rotire · rotiță pentru zoom</span>
+      <span>Trage pentru rotire</span>
     </footer>
     </>
   );

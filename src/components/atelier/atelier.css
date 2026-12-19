@@ -34,9 +34,9 @@
 .at-bar{display:flex;align-items:center;gap:5px;padding:10px 12px;flex-wrap:wrap;border-bottom:1px solid #e1e9e6}
 .at-bar select{font:inherit;font-size:13px;color:var(--ink);background:#fff;border:1px solid var(--rule);border-radius:7px;padding:6px 8px;width:92px;cursor:pointer}
 .at-bar i{flex:1}
-.at-foot{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #e1e9e6;font-size:12.5px;color:#4f696c}
+.at-foot{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:8px 12px;border-top:1px solid #e1e9e6;font-size:12.5px;color:#4f696c}
 .at-foot strong{font-weight:600}
-.at-foot div{display:flex;align-items:center;gap:4px 11px;flex-wrap:wrap}
+.at-foot div{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
 .at-foot label{display:flex;align-items:center;gap:4px;cursor:pointer}
 .atelier .at-foot button{padding:2px 8px;font-size:12.5px}
 .atelier input:is([type=checkbox],[type=range]){accent-color:var(--act)}

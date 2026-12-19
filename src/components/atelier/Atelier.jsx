@@ -194,12 +194,12 @@ export default function Atelier({ file, onClose }) {
                   })}
                   <button type="button" aria-pressed={drawer === 'straturi'} onClick={() => toggle('straturi')}>Straturi</button>
                 </div>
-                <span>Cote în metri · clic pe element pentru modificare</span>
+                <span>Clic pe element: modifică</span>
               </footer>
             )}
             {tab === '3d' && (
               <Suspense fallback={<p className="at-message">Se încarcă modelul 3D…</p>}>
-                <Model3D project={data.project} levels={data.model.levels} terrain={data.model.building.terrain} height={data.model.roof.ridgeZ} selected={selected} onSelect={setSelected} control={control} />
+                <Model3D project={data.project} levels={data.model.levels} terrain={data.model.building.terrain} size={[data.model.building.width, data.model.building.depth, data.model.roof.ridgeZ]} selected={selected} onSelect={setSelected} control={control} />
               </Suspense>
             )}
             {tab === 'verificari' && <ChecksPanel validation={data.model.validation} onElement={showElement} />}
