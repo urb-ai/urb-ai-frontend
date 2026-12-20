@@ -64,6 +64,9 @@ function RoofType({ model, busy, onEdit }) {
   );
 }
 
+/** Clădire din schiță: orice funcțiune și contur; pozițiile și conturul se schimbă în chat. */
+const isSketch = (model) => model.building.kind === 'schita';
+
 const Rows = ({ rows }) => <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 const two = (v) => v.toLocaleString('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const elevation = (v) => (Math.abs(v) < 0.005 ? '±0,00' : `${v > 0 ? '+' : '−'}${two(Math.abs(v))}`);
@@ -75,7 +78,7 @@ export function SummaryPanel({ data, busy, onEdit, onReset, onMore }) {
       <h4>Volumetrie</h4>
       <h3>{project.title}</h3>
       {levels.map((l) => (
-        <Slider key={l.id} label={`Înălțime ${l.name.toLowerCase()}`} value={l.height} min={2.6} max={4} step={0.05} unit="m" disabled={busy} onApply={(value) => onEdit([{ op: 'setStoreyHeight', levelId: l.id, value }])} />
+        <Slider key={l.id} label={`Înălțime ${l.name.toLowerCase()}`} value={l.height} min={isSketch(data.model) ? 2.8 : 2.6} max={isSketch(data.model) ? 6 : 4} step={0.05} unit="m" disabled={busy} onApply={(value) => onEdit([{ op: 'setStoreyHeight', levelId: l.id, value }])} />
       ))}
       <Slider label="Termoizolație" value={Math.round(p.insulation * 1000) / 10} min={5} max={30} step={1} digits={0} unit="cm" disabled={busy} onApply={(v) => onEdit([{ op: 'setParameter', key: 'insulation', value: v / 100 }])} />
       <RoofType model={data.model} busy={busy} onEdit={onEdit} />
@@ -85,14 +88,14 @@ export function SummaryPanel({ data, busy, onEdit, onReset, onMore }) {
       <Rows rows={[
         ...levels.map((l) => [`Liber ${l.name.toLowerCase()}`, `${two(l.clearHeight)} m`]),
         ...(isFlat(data.model) ? [['Terasă finită', `${elevation(roof.terraceZ)} m`], ['Atic', `${elevation(roof.ridgeZ)} m`]] : [['Streașină', `${elevation(roof.eaveZ)} m`], ['Coamă', `${elevation(roof.ridgeZ)} m`]]),
-        ...stairs.map((s) => [`${stairs.length > 1 ? `${s.from}–${s.to}: ` : ''}${s.risers} contratrepte`, `${two(s.riser * 100)} cm`]),
+        ...stairs.map((s) => [`${stairs.length > 1 ? `${new Set(stairs.map((x) => x.core)).size > 1 ? `Scara ${s.core.slice(5)}, ` : ''}${s.from}–${s.to}: ` : ''}${s.risers} contratrepte`, `${two(s.riser * 100)} cm`]),
       ]} />
       <button type="button" className="at-wide" disabled={busy || data.project.head === 1} onClick={onReset}>Revino la versiunea inițială</button>
       <button type="button" className="at-wide" onClick={onMore}>Toți parametrii</button>
       <hr />
       <h4>Program</h4>
       <Rows rows={[
-        ['Gabarit', `${fmt(building.width)} × ${fmt(building.depth)} m`], ['Construit pe nivel', `${fmt(areas.footprint)} m²`], ['Desfășurat', `${fmt(areas.gross)} m²`], ['Util', `${fmt(areas.useful, 1)} m²`],
+        ['Gabarit', `${fmt(building.width)} × ${fmt(building.depth)} m`], [isSketch(data.model) ? 'Construit la sol' : 'Construit pe nivel', `${fmt(areas.footprint)} m²`], ['Desfășurat', `${fmt(areas.gross)} m²`], ['Util', `${fmt(areas.useful, 1)} m²`],
         ...(areas.pot != null ? [['POT / CUT', `${fmt(areas.pot, 1)}% / ${fmt(areas.cut)}`]] : []),
       ]} />
       <p className="at-info">Studiu de compartimentare. Modificările se recalculează în toate vederile, fără credite. Structura, fundațiile și scara sunt propuneri și cer verificări de specialitate.</p>
@@ -119,12 +122,14 @@ export function ParametersPanel({ data, busy, onEdit, onVariant, onClose }) {
       {field('extCore', 'Zidărie exterioară', 'cm', 5)}
       {field('bearing', 'Portanți interiori', 'cm', 5)}
       {field('partition', 'Despărțitori')}
-      <label className="at-select">La schimbarea termoizolației rămâne fix
-        <select value={p.reference} disabled={busy} onChange={(e) => onEdit([{ op: 'setReference', value: e.target.value }])}>
-          <option value="outer">conturul exterior al casei</option>
-          <option value="core">structura și camerele</option>
-        </select>
-      </label>
+      {!isSketch(data.model) && (
+        <label className="at-select">La schimbarea termoizolației rămâne fix
+          <select value={p.reference} disabled={busy} onChange={(e) => onEdit([{ op: 'setReference', value: e.target.value }])}>
+            <option value="outer">conturul exterior al casei</option>
+            <option value="core">structura și camerele</option>
+          </select>
+        </label>
+      )}
       <h4>Înălțimi</h4>
       {data.model.levels.map((l) => (
         <Field key={l.id} label={`${l.name}, între pardoseli`} unit="m" step={0.05} value={l.height} disabled={busy} onApply={(value) => onEdit([{ op: 'setStoreyHeight', levelId: l.id, value }])} />
@@ -169,7 +174,8 @@ export function ConceptPanel({ data, busy, onEdit, onClose }) {
   const materials = words.materials.map((m) => [m.id, m.name]);
   const names = (list) => Object.entries(list).map(([k, v]) => [k, v.replace(/^./, (c) => c.toUpperCase())]);
   const zones = Object.entries(words.zones).filter(([k]) => k !== 'upper' || model.levels.length > 1);
-  const rooms = places.filter((p) => LIVED.test(p.key));
+  const rooms = isSketch(model) ? model.rooms.filter((r) => r.category === 'locuit' || ['kitchen', 'office'].includes(r.type)).map((r) => ({ key: r.key, level: r.levelId, type: r.type }))
+    : places.filter((p) => LIVED.test(p.key)).map((p) => ({ ...p, type: p.key.replace(/\d+$/, '') }));
   const roomName = (key) => model.rooms.find((r) => r.key === key)?.name || key;
   const send = (op) => onEdit([op]);
   const check = (label, checked, op) => (
@@ -214,7 +220,7 @@ export function ConceptPanel({ data, busy, onEdit, onClose }) {
       })}
       <h4>Ferestre</h4>
       {model.levels.length > 1 && check('Aliniate pe verticală', d?.windows.align, (value) => ({ op: 'setWindows', property: 'align', value }))}
-      {[['living', 'Living'], ['kitchen', 'Bucătărie'], ['bedroom', 'Dormitoare'], ['office', 'Birou']].filter(([type]) => rooms.some((r) => r.key.startsWith(type))).map(([type, name]) => (
+      {[['living', 'Living'], ['kitchen', 'Bucătărie'], ['bedroom', 'Dormitoare'], ['office', 'Birou']].filter(([type]) => rooms.some((r) => r.type === type)).map(([type, name]) => (
         <Choice key={type} label={`Proporție, ${name.toLowerCase()}`} value={d?.windows.proportions[type]} options={names(words.shapes)} empty="obișnuită" busy={busy} onChange={(value) => send({ op: 'setWindows', property: 'shape', roomType: type, value })} />
       ))}
       <p className="at-info">Alegerile făcute aici rămân fixate când ceri în chat un concept nou. Modificările nu consumă credite. Consolele, balustradele și placajele sunt propuneri și cer proiect de specialitate.</p>
@@ -242,7 +248,7 @@ export function VersionsPanel({ project, busy, onRestore, onClose }) {
 }
 
 const WALLS = { exterior: 'Perete exterior', bearing: 'Perete interior portant propus', partition: 'Perete despărțitor' };
-const OPENINGS = { window: 'Fereastră', french: 'Ușă-fereastră', entrance: 'Ușă de intrare', door: 'Ușă interioară', passage: 'Gol de trecere', recess: 'Gol în fațadă' };
+const OPENINGS = { window: 'Fereastră', french: 'Ușă-fereastră', entrance: 'Ușă de intrare', door: 'Ușă interioară', lift: 'Ușă de lift', passage: 'Gol de trecere', recess: 'Gol în fațadă' };
 
 const SIDES = { N: 'nord', S: 'sud', E: 'est', V: 'vest' };
 

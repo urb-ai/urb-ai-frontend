@@ -114,7 +114,8 @@ export default function Atelier({ file, onClose }) {
 
   const showElement = (id) => {
     setTab('planuri');
-    setSub({ ...sub, planuri: id.includes('-E1-') && data.views.some((v) => v.id === 'plan-E1') ? 'plan-E1' : 'plan-P' });
+    const plan = `plan-${id.match(/-(E\d)-/)?.[1] || 'P'}`;
+    setSub({ ...sub, planuri: data.views.some((v) => v.id === plan) ? plan : 'plan-P' });
     setSelected(id);
   };
   const save = async (format, v) => {

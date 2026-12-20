@@ -110,6 +110,9 @@ export default function Model3D({ project, levels, terrain, size: [width, depth,
     const far = Math.max(1, radius / 10);
     w.controls.maxDistance = 42 * far;
     Object.assign(w.scene.fog, { near: 42 * far, far: 85 * far });
+    w.ground.scale.setScalar(far);
+    w.camera.far = 300 * far;
+    w.camera.updateProjectionMatrix();
     Object.assign(w.sun.shadow.camera, { left: -16 * far, right: 16 * far, top: 16 * far, bottom: -16 * far, far: 60 * far });
     w.sun.position.set(9, 16, 12).multiplyScalar(far);
     w.sun.shadow.camera.updateProjectionMatrix();
