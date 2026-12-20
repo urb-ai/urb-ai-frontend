@@ -7,13 +7,17 @@ import { exportBlob } from './api';
 // direcția camerei: x spre est, z spre sud
 const VIEWS = { SE: [0.62, 0.42, 1], NV: [-0.62, 0.42, -1], Sud: [0, 0.12, 1], Nord: [0, 0.12, -1], Vest: [-1, 0.12, 0], Est: [1, 0.12, 0] };
 // rândurile de țiglă sunt calculate din geometrie, fără imagini
-const tiles = (shader) => {
-  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;');
-  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
-    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.72, 1.08, smoothstep(0.0, 0.3, fract(vLocal.y / 0.2)));');
+const pattern = (shade) => (shader) => {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vSide;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal = position;\nvSide = normal;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLocal;\nvarying vec3 vSide;')
+    .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= ${shade};`);
 };
+const courses = (step) => pattern(`mix(0.72, 1.08, smoothstep(0.0, 0.3, fract(vLocal.y / ${step})))`);
+// falțurile tablei coboară pe linia pantei
+const seams = pattern('mix(0.7, 1.05, smoothstep(0.0, 0.08, fract((abs(vSide.x) > abs(vSide.z) ? vLocal.z : vLocal.x) / 0.5)))');
+const COVERS = [[/^(tile$|tigla-ceramica)/, courses('0.2'), 'rows'], [/^tigla-plana/, courses('0.26'), 'flat'], [/^sindrila/, courses('0.11'), 'shingle'], [/^tabla-faltuita/, seams, 'seams']];
 
-const ROOF = ['roof', 'rafter', 'purlin', 'post'];
+const ROOF = ['roof', 'rafter', 'purlin', 'post', 'gutter', 'downspout'];
 const isRoof = (d) => ROOF.includes(d.category) || d.id === 'T-POD' || String(d.id).startsWith('W-POD');
 
 export default function Model3D({ project, levels, terrain, size: [width, depth, height], selected, onSelect, control }) {
@@ -147,7 +151,8 @@ export default function Model3D({ project, levels, terrain, size: [width, depth,
         const meshes = [];
         root.traverse((o) => { if (o.isMesh) meshes.push(o); });
         for (const o of meshes) {
-          if (o.userData.category === 'roof' && o.userData.material === 'tile') o.material.onBeforeCompile = tiles;
+          const cover = o.userData.category === 'roof' && COVERS.find(([name]) => name.test(o.userData.material));
+          if (cover) { o.material.onBeforeCompile = cover[1]; o.material.customProgramCacheKey = () => cover[2]; }
           const lines = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 30), new THREE.LineBasicMaterial({ color: '#2d3b3f', transparent: true, opacity: 0.38 }));
           lines.raycast = () => {}; // muchiile nu se selectează
           o.add(lines);

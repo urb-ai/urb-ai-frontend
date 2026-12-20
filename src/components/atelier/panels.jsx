@@ -174,6 +174,9 @@ export function ConceptPanel({ data, busy, onEdit, onClose }) {
   const materials = words.materials.map((m) => [m.id, m.name]);
   const names = (list) => Object.entries(list).map(([k, v]) => [k, v.replace(/^./, (c) => c.toUpperCase())]);
   const zones = Object.entries(words.zones).filter(([k]) => k !== 'upper' || model.levels.length > 1);
+  // zonele cu finisaje proprii; frontonul, învelitoarea și scurgerile depind de tipul acoperișului
+  const fits = (zone) => ({ gable: model.roof.type === 'două ape', roof: model.roof.type !== 'terasă', drainage: model.roof.type !== 'terasă' })[zone] ?? true;
+  const exterior = Object.entries(words.exterior || {}).filter(([zone]) => fits(zone));
   const rooms = isSketch(model) ? model.rooms.filter((r) => r.category === 'locuit' || ['kitchen', 'office'].includes(r.type)).map((r) => ({ key: r.key, level: r.levelId, type: r.type }))
     : places.filter((p) => LIVED.test(p.key)).map((p) => ({ ...p, type: p.key.replace(/\d+$/, '') }));
   const roomName = (key) => model.rooms.find((r) => r.key === key)?.name || key;
@@ -199,6 +202,10 @@ export function ConceptPanel({ data, busy, onEdit, onClose }) {
       {(d?.accents || []).map((a) => (
         <Choice key={`${a.kind}-${a.room || a.level}`} label={a.kind === 'field' ? `Accent la ${roomName(a.room)}` : `Bandă la ${model.levels.find((l) => l.id === a.level)?.name.toLowerCase() || a.level}`}
           value={a.material} options={materials} empty="fără accent" busy={busy} onChange={(material) => send({ ...a, op: 'setAccent', material })} />
+      ))}
+      {exterior.length > 0 && <h4>Acoperiș și ferestre</h4>}
+      {exterior.map(([zone, { name, options }]) => (
+        <Choice key={zone} label={name} value={d?.materials[zone]} options={options.map((o) => [o.id, o.name])} empty={zone === 'shutters' ? 'fără obloane' : 'finisaj obișnuit'} busy={busy} onChange={(material) => send({ op: 'setMaterial', zone, material })} />
       ))}
       <h4>Intrare</h4>
       {check(flights ? `Trepte și podest: ${flights.risers} × ${fmt(flights.riser * 100, 1)} cm` : 'Trepte și podest', entrance?.steps, (value) => ({ op: 'setSteps', value }))}
