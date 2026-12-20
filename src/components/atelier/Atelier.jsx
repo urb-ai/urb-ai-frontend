@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Plan from './Plan';
 import { act, download, openProject } from './api';
-import { ChecksPanel, ExportPanel, Inspector, ParametersPanel, SummaryPanel, VersionsPanel } from './panels';
+import { ChecksPanel, ConceptPanel, ExportPanel, Inspector, ParametersPanel, SummaryPanel, VersionsPanel } from './panels';
 import './atelier.css';
 
 const Model3D = lazy(() => import('./Model3D'));
@@ -25,7 +25,7 @@ export default function Atelier({ file, onClose }) {
   const [busy, setBusy] = useState('');
   const [tab, setTab] = useState(file.architectureExport ? 'export' : 'planuri');
   const [sub, setSub] = useState({});
-  const [drawer, setDrawer] = useState(null); // 'parametri' | 'versiuni' | 'straturi'
+  const [drawer, setDrawer] = useState(null); // 'parametri' | 'concept' | 'versiuni' | 'straturi'
   const [selected, setSelected] = useState(null);
   const [hidden, setHidden] = useState([]);
   const [full, setFull] = useState(false);
@@ -57,7 +57,7 @@ export default function Atelier({ file, onClose }) {
     try {
       const next = await act(file.projectId, action, body);
       setData(next);
-      setNotice(next.changes?.length ? `Actualizat în toate vederile: ${next.changes.join('; ')}` : '');
+      setNotice(next.changes?.length ? `Actualizat în toate vederile: ${next.changes.join('; ')}` : next.already?.length ? `Nicio schimbare. ${next.already.join('; ')}` : '');
       return true;
     } catch (e) {
       setError(e.message);
@@ -145,6 +145,7 @@ export default function Atelier({ file, onClose }) {
         )}
         <button type="button" disabled={!data?.project.canUndo || !!busy} onClick={() => run('undo')} title="Anulează (Ctrl+Z)">Undo</button>
         <button type="button" disabled={!data?.project.canRedo || !!busy} onClick={() => run('redo')} title="Refă (Ctrl+Shift+Z)">Redo</button>
+        <button type="button" disabled={!data} aria-pressed={drawer === 'concept'} onClick={() => toggle('concept')}>Concept</button>
         <button type="button" disabled={!data} aria-pressed={drawer === 'versiuni'} onClick={() => toggle('versiuni')}>Versiuni</button>
         <button type="button" className="at-accent" disabled={!data} aria-pressed={tab === 'export'} onClick={() => open('export')}>Export</button>
         <button type="button" onClick={onClose} aria-label="Închide atelierul">✕</button>
@@ -216,6 +217,7 @@ export default function Atelier({ file, onClose }) {
           {drawer === 'parametri' && (
             <ParametersPanel key={head} data={data} busy={!!busy} onEdit={edit} onVariant={(index) => run('variant', { index }, 'Se schimbă compartimentarea…')} onClose={() => setDrawer(null)} />
           )}
+          {drawer === 'concept' && <ConceptPanel key={head} data={data} busy={!!busy} onEdit={edit} onClose={() => setDrawer(null)} />}
           {drawer === 'versiuni' && (
             <VersionsPanel project={data.project} busy={!!busy} onRestore={(revision) => run('restore', { revision }, 'Se deschide versiunea…')} onClose={() => setDrawer(null)} />
           )}

@@ -148,6 +148,80 @@ export function ParametersPanel({ data, busy, onEdit, onVariant, onClose }) {
   );
 }
 
+const LIVED = /^(living|kitchen|bedroom|office)\d*$/;
+
+function Choice({ label, value, options, empty, busy, onChange }) {
+  return (
+    <label className="at-select">{label}
+      <select value={value || ''} disabled={busy} onChange={(e) => onChange(e.target.value)}>
+        {empty && <option value="">{empty}</option>}
+        {options.map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** Conceptul arhitectural: ideea și alegerile ei. Fiecare schimbare trece numai prin motor, fără AI și fără credite. */
+export function ConceptPanel({ data, busy, onEdit, onClose }) {
+  const { model, places, vocabulary: words } = data;
+  const d = model.design, entrance = d?.wanted.entrance, flights = d?.entrance.steps;
+  if (!words) return <section className="at-drawer" aria-label="Concept"><h3>Concept <Close onClose={onClose} /></h3><p>Conceptul nu este disponibil pentru acest proiect.</p></section>;
+  const materials = words.materials.map((m) => [m.id, m.name]);
+  const names = (list) => Object.entries(list).map(([k, v]) => [k, v.replace(/^./, (c) => c.toUpperCase())]);
+  const zones = Object.entries(words.zones).filter(([k]) => k !== 'upper' || model.levels.length > 1);
+  const rooms = places.filter((p) => LIVED.test(p.key));
+  const roomName = (key) => model.rooms.find((r) => r.key === key)?.name || key;
+  const send = (op) => onEdit([op]);
+  const check = (label, checked, op) => (
+    <label className="at-check"><input type="checkbox" checked={!!checked} disabled={busy} onChange={(e) => send(op(e.target.checked))} />{label}</label>
+  );
+  return (
+    <section className="at-drawer" aria-label="Concept">
+      <h3>Concept <Close onClose={onClose} /></h3>
+      {d?.style && <h4>{d.style}</h4>}
+      <p>{d?.text || 'Proiectul nu are încă un concept scris. Poți alege mai jos materialele și elementele sau poți cere în chat un concept nou.'}</p>
+      {d?.refused.length > 0 && (
+        <div className="at-info">
+          <strong>Nu s-a putut genera</strong>
+          {d.refused.map((x) => <div key={x.key}>{x.text}: {x.reason}</div>)}
+        </div>
+      )}
+      <h4>Materiale</h4>
+      {zones.map(([zone, name]) => (
+        <Choice key={zone} label={name} value={d?.materials[zone]} options={materials} empty="finisaj obișnuit" busy={busy} onChange={(material) => send({ op: 'setMaterial', zone, material })} />
+      ))}
+      {(d?.accents || []).map((a) => (
+        <Choice key={`${a.kind}-${a.room || a.level}`} label={a.kind === 'field' ? `Accent la ${roomName(a.room)}` : `Bandă la ${model.levels.find((l) => l.id === a.level)?.name.toLowerCase() || a.level}`}
+          value={a.material} options={materials} empty="fără accent" busy={busy} onChange={(material) => send({ ...a, op: 'setAccent', material })} />
+      ))}
+      <h4>Intrare</h4>
+      {check(flights ? `Trepte și podest: ${flights.risers} × ${fmt(flights.riser * 100, 1)} cm` : 'Trepte și podest', entrance?.steps, (value) => ({ op: 'setSteps', value }))}
+      <Choice label="Copertină" value={entrance?.canopy?.type} options={names(words.canopies)} empty="fără copertină" busy={busy} onChange={(type) => send({ op: 'setCanopy', type })} />
+      {entrance?.canopy && <Field label="Adâncimea copertinei" value={entrance.canopy.depth} step={10} disabled={busy} onApply={(depth) => send({ op: 'setCanopy', type: entrance.canopy.type, depth })} />}
+      {check('Intrare retrasă', entrance?.recess, (on) => ({ op: 'setRecess', value: on ? 0.8 : 0 }))}
+      {entrance?.recess > 0 && <Field label="Adâncimea retragerii" value={entrance.recess} step={10} disabled={busy} onApply={(value) => send({ op: 'setRecess', value })} />}
+      <h4>Balcoane și loggii</h4>
+      {rooms.map((room) => {
+        const b = d?.wanted.balconies.find((x) => x.room === room.key);
+        const kinds = [...(room.level === 'P' ? [] : [['balcony', 'Balcon în consolă']]), ['loggia', 'Loggie retrasă']];
+        return (
+          <div key={room.key}>
+            <Choice label={roomName(room.key)} value={b?.kind} options={kinds} empty="fără" busy={busy} onChange={(kind) => send({ op: 'setBalcony', room: room.key, kind })} />
+            {b && <Field label="Adâncime" value={b.depth} step={10} disabled={busy} onApply={(depth) => send({ op: 'setBalcony', room: room.key, kind: b.kind, depth })} />}
+            {b && <Choice label="Balustradă" value={b.railing} options={names(words.railings)} busy={busy} onChange={(railing) => send({ op: 'setBalcony', room: room.key, kind: b.kind, railing })} />}
+          </div>
+        );
+      })}
+      <h4>Ferestre</h4>
+      {model.levels.length > 1 && check('Aliniate pe verticală', d?.windows.align, (value) => ({ op: 'setWindows', property: 'align', value }))}
+      {[['living', 'Living'], ['kitchen', 'Bucătărie'], ['bedroom', 'Dormitoare'], ['office', 'Birou']].filter(([type]) => rooms.some((r) => r.key.startsWith(type))).map(([type, name]) => (
+        <Choice key={type} label={`Proporție, ${name.toLowerCase()}`} value={d?.windows.proportions[type]} options={names(words.shapes)} empty="obișnuită" busy={busy} onChange={(value) => send({ op: 'setWindows', property: 'shape', roomType: type, value })} />
+      ))}
+      <p className="at-info">Alegerile făcute aici rămân fixate când ceri în chat un concept nou. Modificările nu consumă credite. Consolele, balustradele și placajele sunt propuneri și cer proiect de specialitate.</p>
+    </section>
+  );
+}
+
 export function VersionsPanel({ project, busy, onRestore, onClose }) {
   return (
     <section className="at-drawer" aria-label="Versiuni">
@@ -168,7 +242,7 @@ export function VersionsPanel({ project, busy, onRestore, onClose }) {
 }
 
 const WALLS = { exterior: 'Perete exterior', bearing: 'Perete interior portant propus', partition: 'Perete despărțitor' };
-const OPENINGS = { window: 'Fereastră', french: 'Ușă-fereastră', entrance: 'Ușă de intrare', door: 'Ușă interioară', passage: 'Gol de trecere' };
+const OPENINGS = { window: 'Fereastră', french: 'Ușă-fereastră', entrance: 'Ușă de intrare', door: 'Ușă interioară', passage: 'Gol de trecere', recess: 'Gol în fațadă' };
 
 const SIDES = { N: 'nord', S: 'sud', E: 'est', V: 'vest' };
 
@@ -202,7 +276,13 @@ export function Inspector({ id, model, places = [], busy, onEdit, onPlace, onClo
   const opening = find('openings'), wall = find('walls'), room = find('rooms'), insulation = find('insulation');
   const material = (x) => model.materials.find((m) => m.id === x)?.name;
   let title, body;
-  if (opening) {
+  if (opening?.kind === 'recess') {
+    title = id.endsWith('-IR') ? 'Intrare retrasă' : 'Loggie';
+    body = <p>Se modifică din fila Concept.</p>;
+  } else if (/^(BC|EX)-/.test(id) || /^(PD-)?(LG-|IR)/.test(id)) {
+    title = id.startsWith('BC') ? 'Balcon' : id === 'EX-COPERTINA' ? 'Copertină' : id.startsWith('EX') ? 'Trepte și podest' : id.includes('LG-') ? 'Loggie' : 'Intrare retrasă';
+    body = <p>Propunere, necesită dimensionare. Se modifică din fila Concept.</p>;
+  } else if (opening) {
     const set = (key) => (value) => onEdit([{ op: 'setOpening', openingId: id, [key]: value }]);
     title = [opening.mark, OPENINGS[opening.kind]].filter(Boolean).join(' · ');
     body = (
